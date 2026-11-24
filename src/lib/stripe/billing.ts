@@ -5,9 +5,17 @@ import Stripe from 'stripe';
 import type { PricingPlan } from '@/types';
 import { requireEnv } from '@/lib/env';
 
-export const stripe = new Stripe(requireEnv('STRIPE_SECRET_KEY'), {
-  apiVersion: '2023-10-16',
-});
+let stripeClient: Stripe | null = null;
+
+export function getStripe() {
+  if (!stripeClient) {
+    stripeClient = new Stripe(requireEnv('STRIPE_SECRET_KEY'), {
+      apiVersion: '2023-10-16',
+    });
+  }
+
+  return stripeClient;
+}
 
 export const PRICING_PLANS: PricingPlan[] = [
   {
@@ -86,7 +94,7 @@ export async function createStripeCustomer(data: {
   name: string;
   organizationId: string;
 }) {
-  return stripe.customers.create({
+  return getStripe().customers.create({
     email: data.email,
     name: data.name,
     metadata: { organizationId: data.organizationId },
@@ -107,7 +115,7 @@ export async function createCheckoutSession({
   successUrl: string;
   cancelUrl: string;
 }) {
-  return stripe.checkout.sessions.create({
+  return getStripe().checkout.sessions.create({
     customer: customerId,
     payment_method_types: ['card'],
     line_items: [{ price: priceId, quantity: 1 }],
@@ -131,7 +139,7 @@ export async function createBillingPortalSession({
   customerId: string;
   returnUrl: string;
 }) {
-  return stripe.billingPortal.sessions.create({
+  return getStripe().billingPortal.sessions.create({
     customer: customerId,
     return_url: returnUrl,
   });
@@ -139,7 +147,7 @@ export async function createBillingPortalSession({
 
 // Get subscription status
 export async function getSubscriptionStatus(subscriptionId: string) {
-  const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
   return {
     status: subscription.status,
     currentPeriodEnd: new Date(subscription.current_period_end * 1000),
