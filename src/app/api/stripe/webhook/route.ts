@@ -4,7 +4,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { stripe } from '@/lib/stripe/billing';
 import { prisma } from '@/lib/db/client';
+import { requireEnv } from '@/lib/env';
 import Stripe from 'stripe';
+
+const subscriptionStatusMap: Record<Stripe.Subscription.Status, 'TRIAL' | 'ACTIVE' | 'PAST_DUE' | 'CANCELED' | 'PAUSED'> = {
+  trialing: 'TRIAL',
+  active: 'ACTIVE',
+  past_due: 'PAST_DUE',
+  canceled: 'CANCELED',
+  unpaid: 'PAST_DUE',
+  incomplete: 'PAUSED',
+  incomplete_expired: 'CANCELED',
+  paused: 'PAUSED',
+};
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
@@ -12,7 +24,7 @@ export async function POST(req: NextRequest) {
 
   let event: Stripe.Event;
   try {
-    event = stripe.webhooks.constructEvent(body, sig, process.env.STRIPE_WEBHOOK_SECRET!);
+    event = stripe.webhooks.constructEvent(body, sig, requireEnv('STRIPE_WEBHOOK_SECRET'));
   } catch (err) {
     return NextResponse.json({ error: 'Invalid signature' }, { status: 400 });
   }
@@ -50,7 +62,7 @@ export async function POST(req: NextRequest) {
           where: { id: org.id },
           data: {
             plan: planMap[planId] || org.plan,
-            planStatus: sub.status === 'active' ? 'ACTIVE' : sub.status === 'past_due' ? 'PAST_DUE' : 'ACTIVE',
+            planStatus: subscriptionStatusMap[sub.status],
           },
         });
       }

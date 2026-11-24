@@ -17,16 +17,9 @@ export async function POST(req: NextRequest) {
 
   // Validate Twilio signature in production
   if (process.env.NODE_ENV === 'production') {
-    const signature = req.headers.get('x-twilio-signature') || '';
-    const url = process.env.WEBHOOK_BASE_URL + '/api/webhooks/twilio';
-    const isValid = validateTwilioSignature(
-      process.env.TWILIO_AUTH_TOKEN!,
-      signature,
-      url,
-      params
-    );
-    if (!isValid) {
-      return NextResponse.json({ error: 'Invalid signature' }, { status: 403 });
+    const signatureError = validateProductionTwilioSignature(req, params);
+    if (signatureError) {
+      return signatureError;
     }
   }
 
@@ -38,14 +31,22 @@ export async function POST(req: NextRequest) {
   // MISSED CALL HANDLER
   // ─────────────────────────────────────────────
   if (callStatus) {
-    return handleMissedCall(params as unknown as TwilioMissedCall);
+    try {
+      return await handleMissedCall(params as unknown as TwilioMissedCall);
+    } catch (error) {
+      return handleWebhookProcessingError('missed_call', error);
+    }
   }
 
   // ─────────────────────────────────────────────
   // INBOUND SMS HANDLER
   // ─────────────────────────────────────────────
   if (params.Body) {
-    return handleInboundSMS(params as unknown as TwilioInboundMessage);
+    try {
+      return await handleInboundSMS(params as unknown as TwilioInboundMessage);
+    } catch (error) {
+      return handleWebhookProcessingError('inbound_sms', error);
+    }
   }
 
   return NextResponse.json({ ok: true });
@@ -313,6 +314,83 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
   return new NextResponse(twiml, {
     headers: { 'Content-Type': 'text/xml' },
   });
+}
+
+function validateProductionTwilioSignature(
+  req: NextRequest,
+  params: Record<string, string>
+): NextResponse | null {
+  const signature = req.headers.get('x-twilio-signature')?.trim() || '';
+  if (!signature) {
+    return NextResponse.json({ error: 'Missing signature' }, { status: 403 });
+  }
+
+  const authToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+  if (!authToken) {
+    console.error('Twilio webhook misconfigured: missing TWILIO_AUTH_TOKEN');
+    return NextResponse.json({ error: 'Webhook misconfigured' }, { status: 503 });
+  }
+
+  const forwardedProto = req.headers.get('x-forwarded-proto') || 'https';
+  const forwardedHost = req.headers.get('x-forwarded-host') || req.headers.get('host');
+  const requestOrigin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : req.nextUrl.origin;
+
+  const candidateUrls = [
+    process.env.WEBHOOK_BASE_URL?.trim(),
+    requestOrigin,
+    req.nextUrl.origin,
+  ]
+    .filter((value): value is string => Boolean(value))
+    .map((base) => `${base.replace(/\/$/, '')}/api/webhooks/twilio`);
+
+  try {
+    const isValid = candidateUrls.some((url) =>
+      validateTwilioSignature(authToken, signature, url, params)
+    );
+
+    if (!isValid) {
+      return NextResponse.json({ error: 'Invalid signature' }, { status: 403 });
+    }
+  } catch (error) {
+    console.error('Twilio signature validation failed:', error);
+    return NextResponse.json({ error: 'Webhook misconfigured' }, { status: 503 });
+  }
+
+  return null;
+}
+
+function handleWebhookProcessingError(
+  context: 'missed_call' | 'inbound_sms',
+  error: unknown,
+): NextResponse {
+  const message = error instanceof Error ? error.message : String(error);
+  const responseLabel = context === 'missed_call' ? 'call' : 'message';
+
+  if (isInfrastructureError(message)) {
+    console.error(`Twilio webhook ${responseLabel} deferred:`, message);
+    return emptyTwimlResponse();
+  }
+
+  console.error(`Twilio webhook ${responseLabel} failed:`, message);
+  return NextResponse.json({ error: 'Internal processing error' }, { status: 500 });
+}
+
+function isInfrastructureError(message: string): boolean {
+  return [
+    'Can\'t reach database server',
+    'PrismaClientInitializationError',
+    'P1001',
+    'P1002',
+    'ECONNREFUSED',
+    'Missing required environment variable',
+  ].some((token) => message.includes(token));
+}
+
+function emptyTwimlResponse(): NextResponse {
+  return new NextResponse(
+    `<?xml version="1.0" encoding="UTF-8"?><Response></Response>`,
+    { headers: { 'Content-Type': 'text/xml' } },
+  );
 }
 
 function escapeXml(str: string): string {

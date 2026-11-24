@@ -292,8 +292,12 @@ export function handleStreamConnection(ws: WebSocket): void {
         if (session.speaking) return;
         const m = msg.media as Record<string, string>;
         const audio = Buffer.from(m.payload, 'base64');
+        const audioFrame = audio.buffer.slice(
+          audio.byteOffset,
+          audio.byteOffset + audio.byteLength,
+        );
         if (dg.getReadyState() === 1 /* OPEN */) {
-          dg.send(audio);
+          dg.send(audioFrame);
         }
         break;
       }
