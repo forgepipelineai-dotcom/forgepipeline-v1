@@ -6,6 +6,8 @@ import { createServerComponentClient } from '@supabase/auth-helpers-nextjs';
 import { prisma } from '@/lib/db/client';
 import { OnboardingPageClient } from './OnboardingPageClient';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Get Started — ForgePipeline AI',
   description: 'Set up ForgePipeline AI in 10 minutes. Connect your phone number and start capturing leads automatically.',
