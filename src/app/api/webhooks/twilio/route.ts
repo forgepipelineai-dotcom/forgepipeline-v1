@@ -206,17 +206,16 @@ async function handleMissedCall(params: TwilioMissedCall) {
 // ─────────────────────────────────────────────
 async function handleInboundSMS(params: TwilioInboundMessage) {
   const { MessageSid, From, To, Body } = params;
+  const normalizedFrom = normalizePhone(From);
+  const normalizedTo = normalizePhone(To);
 
   // Check opt-out
   if (isOptOut(Body)) {
-    return new NextResponse(
-      `<?xml version="1.0" encoding="UTF-8"?><Response></Response>`,
-      { headers: { 'Content-Type': 'text/xml' } }
-    );
+    return emptyTwimlResponse();
   }
 
   const org = await prisma.organization.findFirst({
-    where: { phone: normalizePhone(To) },
+    where: { phone: normalizedTo },
   });
   if (!org) {
     return NextResponse.json({ ok: true, warning: 'org_not_found' });
@@ -224,7 +223,7 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
 
   // Find or create lead
   let lead = await prisma.lead.findFirst({
-    where: { organizationId: org.id, phone: normalizePhone(From) },
+    where: { organizationId: org.id, phone: normalizedFrom },
     orderBy: { createdAt: 'desc' },
     include: {
       messages: { orderBy: { sentAt: 'desc' }, take: 10 },
@@ -235,7 +234,7 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
     lead = await prisma.lead.create({
       data: {
         organizationId: org.id,
-        phone: normalizePhone(From),
+        phone: normalizedFrom,
         source: 'INBOUND_SMS',
         status: 'NEW',
         stage: 'new',
@@ -244,14 +243,34 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
     });
   }
 
+  const existingInbound = MessageSid
+    ? await prisma.message.findUnique({
+        where: { twilioSid: MessageSid },
+      })
+    : null;
+
+  if (existingInbound) {
+    const priorReply = await prisma.message.findFirst({
+      where: {
+        organizationId: existingInbound.organizationId,
+        leadId: existingInbound.leadId,
+        direction: 'OUTBOUND',
+      },
+      orderBy: { sentAt: 'desc' },
+    });
+
+    const duplicateReply = priorReply?.body || buildFallbackSmsReply(org.name, Body);
+    return smsTwimlResponse(duplicateReply);
+  }
+
   // Log inbound message
   await prisma.message.create({
     data: {
       organizationId: org.id,
       leadId: lead.id,
       twilioSid: MessageSid,
-      from: normalizePhone(From),
-      to: normalizePhone(To),
+      from: normalizedFrom,
+      to: normalizedTo,
       body: Body,
       direction: 'INBOUND',
       status: 'received',
@@ -264,25 +283,35 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
     content: m.body,
   })) || [];
 
-  // Check for emergency
-  const isUrgent = detectEmergency(Body);
-
-  // Generate AI reply
   const aiConfig = {
     businessName: org.name,
     industry: (org.industry as any) || 'other',
     personaName: org.aiPersona || 'Alex',
-    responseStyle: isUrgent ? 'direct' as const : 'friendly' as const,
+    responseStyle: detectEmergency(Body) ? 'direct' as const : 'friendly' as const,
     includeBookingLink: false,
   };
 
-  const aiResponse = await generateAIResponse({
-    callerPhone: normalizePhone(From),
-    config: aiConfig,
-    context: 'inbound_sms',
-    previousMessages: history,
-    incomingMessage: Body,
-  });
+  let replyBody = buildFallbackSmsReply(org.name, Body);
+  let aiGenerated = false;
+  let aiModel: string | null = null;
+
+  try {
+    const aiResponse = await generateAIResponse({
+      callerPhone: normalizedFrom,
+      config: aiConfig,
+      context: 'inbound_sms',
+      previousMessages: history,
+      incomingMessage: Body,
+    });
+
+    if (aiResponse.message?.trim()) {
+      replyBody = aiResponse.message.trim();
+      aiGenerated = true;
+      aiModel = 'gpt-4o-mini';
+    }
+  } catch (error) {
+    console.error('Twilio inbound SMS AI fallback:', error);
+  }
 
   // Add delay if configured (simulate human response time)
   const delaySeconds = org.responseDelay || 0;
@@ -290,30 +319,37 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
     await new Promise((r) => setTimeout(r, delaySeconds * 1000));
   }
 
-  // Send reply via TwiML
-  const twiml = `<?xml version="1.0" encoding="UTF-8"?>
-<Response>
-  <Message>${escapeXml(aiResponse.message)}</Message>
-</Response>`;
-
-  // Log outbound message
   await prisma.message.create({
     data: {
       organizationId: org.id,
       leadId: lead.id,
-      from: normalizePhone(To),
-      to: normalizePhone(From),
-      body: aiResponse.message,
+      from: normalizedTo,
+      to: normalizedFrom,
+      body: replyBody,
       direction: 'OUTBOUND',
-      aiGenerated: true,
-      aiModel: 'gpt-4o-mini',
+      aiGenerated,
+      aiModel,
       status: 'sent',
     },
   });
 
-  return new NextResponse(twiml, {
-    headers: { 'Content-Type': 'text/xml' },
-  });
+  return smsTwimlResponse(replyBody);
+}
+
+function buildFallbackSmsReply(businessName: string, incomingMessage: string): string {
+  const urgent = detectEmergency(incomingMessage);
+  if (urgent) {
+    return `Thanks for reaching out to ${businessName}. We got your message and will contact you as quickly as possible. If this is unsafe or urgent, please call 911 or your emergency utility provider right now.`;
+  }
+
+  return `Thanks for contacting ${businessName}. We got your message and will follow up shortly to help with your estimate or next step.`;
+}
+
+function smsTwimlResponse(message: string): NextResponse {
+  return new NextResponse(
+    `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Message>${escapeXml(message)}</Message>\n</Response>`,
+    { headers: { 'Content-Type': 'text/xml' } },
+  );
 }
 
 function validateProductionTwilioSignature(
