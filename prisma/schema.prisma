@@ -35,6 +35,9 @@ model Organization {
   planStatus           PlanStatus @default(TRIAL)
   trialEndsAt          DateTime?
 
+  // Owner contact (used to route owner SMS to learning pipeline)
+  ownerPhone    String?
+
   // Settings
   aiPersona     String? // Custom AI persona name
   responseDelay Int     @default(30) // seconds before AI responds
@@ -52,10 +55,11 @@ model Organization {
   calls        CallLog[]
   appointments Appointment[]
   messages     Message[]
-  analytics    AnalyticsEvent[]
-  webhooks     WebhookEndpoint[]
-  apiKeys      ApiKey[]
-  integrations Integration[]
+  analytics      AnalyticsEvent[]
+  webhooks       WebhookEndpoint[]
+  apiKeys        ApiKey[]
+  integrations   Integration[]
+  knowledgeItems KnowledgeItem[]
 
   @@map("organizations")
 }
@@ -487,6 +491,64 @@ enum IntegrationProvider {
   HOUSECALL_PRO
   GOOGLE_CALENDAR
   STRIPE
+}
+
+// ─────────────────────────────────────────────
+// KNOWLEDGE ITEMS (Business rules engine — §8 Update 002)
+// Owner-taught facts, prices, policies, and rules used by the AI runtime.
+// Only `approved` items are injected into outbound prompts.
+// ─────────────────────────────────────────────
+model KnowledgeItem {
+  id             String              @id @default(cuid())
+  organizationId String
+
+  type           KnowledgeItemType   // rule|price|service|policy|procedure|fact|recurring_task
+  scope          KnowledgeItemScope  @default(PERMANENT) // permanent|temporary|one_time
+  body           String              // human-readable plain-language version
+  structuredJson Json?               // e.g. { type: "price", service: "diagnostic", amount: 89 }
+
+  status         KnowledgeItemStatus @default(DRAFT) // draft|approved|retired
+  version        Int                 @default(1)
+  supersedesId   String?             // id of the KnowledgeItem this replaces
+  sourceMessageId String?            // Message.twilioSid that created this draft
+
+  validFrom      DateTime?
+  validTo        DateTime?
+
+  approvedBy     String?             // owner phone or user id
+  approvedAt     DateTime?
+
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  supersedes   KnowledgeItem?  @relation("supersedes", fields: [supersedesId], references: [id])
+  supersededBy KnowledgeItem[] @relation("supersedes")
+
+  @@index([organizationId, status, type])
+  @@map("knowledge_items")
+}
+
+enum KnowledgeItemType {
+  RULE
+  PRICE
+  SERVICE
+  POLICY
+  PROCEDURE
+  FACT
+  RECURRING_TASK
+}
+
+enum KnowledgeItemScope {
+  PERMANENT
+  TEMPORARY
+  ONE_TIME
+}
+
+enum KnowledgeItemStatus {
+  DRAFT
+  APPROVED
+  RETIRED
 }
 
 // Durable idempotency store for inbound webhooks.

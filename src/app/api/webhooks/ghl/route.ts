@@ -170,6 +170,9 @@ async function l2ClaimKey(key: string, eventType: string): Promise<boolean> {
 async function resolveOrgId(locationId: string): Promise<string | null> {
   try {
     const { prisma } = await import('@/lib/db/client');
+    // NOTE: This is intentionally single-tenant-biased for now. If multiple
+    // organizations connect separate GHL accounts, replace this findFirst()
+    // path with a search across active integrations for a matching config.locationId.
     const integration = await prisma.integration.findFirst({
       // Match by locationId stored in config JSON
       where: { provider: 'GOHIGHLEVEL', isActive: true },
@@ -203,6 +206,7 @@ async function handleContactCreate(payload: GHLWebhookPayload): Promise<void> {
         phone: payload.phone,
         name,
         email: payload.email ?? null,
+        ghlContactId: payload.contactId ?? null,
         source: 'MANUAL',        // closest enum to GHL contact create
         status: 'NEW',
         organizationId: orgId,
@@ -212,7 +216,11 @@ async function handleContactCreate(payload: GHLWebhookPayload): Promise<void> {
   } else {
     await prisma.lead.update({
       where: { id: existing.id },
-      data: { name: name ?? undefined, email: payload.email ?? undefined },
+      data: {
+        name: name ?? undefined,
+        email: payload.email ?? undefined,
+        ghlContactId: payload.contactId ?? existing.ghlContactId ?? undefined,
+      },
     }).catch(e => console.error('[GHL] ContactCreate update failed:', e?.message));
   }
   console.log(`[GHL] ContactCreate — ${name ?? 'unknown'} ${payload.phone}`);
@@ -226,9 +234,94 @@ async function handleContactUpdate(payload: GHLWebhookPayload): Promise<void> {
   const name = [payload.firstName, payload.lastName].filter(Boolean).join(' ') || undefined;
   await prisma.lead.updateMany({
     where: { phone: payload.phone, organizationId: orgId },
-    data: { name, email: payload.email ?? undefined },
+    data: {
+      name,
+      email: payload.email ?? undefined,
+      ghlContactId: payload.contactId ?? undefined,
+    },
   }).catch(e => console.error('[GHL] ContactUpdate failed:', e?.message));
   console.log(`[GHL] ContactUpdate — ${payload.phone}`);
+}
+
+function parseOptionalDate(value: string | undefined): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function mapAppointmentStatus(status: string | undefined): 'SCHEDULED' | 'CONFIRMED' | 'COMPLETED' | 'CANCELED' | 'NO_SHOW' {
+  switch (status?.toLowerCase()) {
+    case 'confirmed':
+      return 'CONFIRMED';
+    case 'completed':
+      return 'COMPLETED';
+    case 'cancelled':
+    case 'canceled':
+      return 'CANCELED';
+    case 'no_show':
+    case 'no-show':
+    case 'noshow':
+      return 'NO_SHOW';
+    default:
+      return 'SCHEDULED';
+  }
+}
+
+async function upsertAppointmentFromPayload(payload: GHLWebhookPayload): Promise<void> {
+  const startTime = parseOptionalDate(payload.startTime);
+  if (!startTime) {
+    console.warn('[GHL] Appointment event missing valid startTime:', payload.appointmentId ?? payload.id ?? 'unknown');
+    return;
+  }
+
+  const orgId = await resolveOrgId(payload.locationId);
+  if (!orgId) {
+    console.warn('[GHL] Appointment event — no orgId for locationId:', payload.locationId);
+    return;
+  }
+
+  const { prisma } = await import('@/lib/db/client');
+  const externalEventId = payload.appointmentId ?? payload.id ?? null;
+
+  const lead = payload.contactId
+    ? await prisma.lead.findFirst({
+        where: { organizationId: orgId, ghlContactId: payload.contactId },
+        select: { id: true, jobType: true },
+      })
+    : null;
+
+  const appointmentData = {
+    organizationId: orgId,
+    leadId: lead?.id ?? null,
+    status: mapAppointmentStatus(payload.status),
+    source: 'GHL_SYNC' as const,
+    startTime,
+    endTime: parseOptionalDate(payload.endTime),
+    serviceType: lead?.jobType ?? null,
+    location: null,
+    notes: payload.message ?? null,
+    externalCalendarId: payload.calendarId ?? null,
+    externalEventId,
+  };
+
+  const existing = externalEventId
+    ? await prisma.appointment.findFirst({
+        where: { organizationId: orgId, externalEventId },
+        select: { id: true },
+      })
+    : null;
+
+  if (existing) {
+    await prisma.appointment.update({
+      where: { id: existing.id },
+      data: appointmentData,
+    });
+    return;
+  }
+
+  await prisma.appointment.create({
+    data: appointmentData,
+  });
 }
 
 async function handleOpportunityStatusUpdate(payload: GHLWebhookPayload): Promise<void> {
@@ -253,8 +346,13 @@ async function handleOpportunityStatusUpdate(payload: GHLWebhookPayload): Promis
 }
 
 async function handleAppointmentCreate(payload: GHLWebhookPayload): Promise<void> {
+  await upsertAppointmentFromPayload(payload);
   console.log(`[GHL] AppointmentCreate — calendar:${payload.calendarId} start:${payload.startTime}`);
-  // Future: update lead stage to QUALIFIED, trigger confirmation SMS via Twilio
+}
+
+async function handleAppointmentUpdate(payload: GHLWebhookPayload): Promise<void> {
+  await upsertAppointmentFromPayload(payload);
+  console.log(`[GHL] AppointmentUpdate — ${payload.appointmentId}`);
 }
 
 async function handleFormSubmit(payload: GHLWebhookPayload): Promise<void> {
@@ -393,7 +491,7 @@ export async function POST(req: NextRequest) {
         await handleAppointmentCreate(payload);
         break;
       case 'AppointmentUpdate':
-        console.log(`[GHL] AppointmentUpdate — ${payload.appointmentId}`);
+        await handleAppointmentUpdate(payload);
         break;
       case 'FormSubmit':
         await handleFormSubmit(payload);

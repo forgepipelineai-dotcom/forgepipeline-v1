@@ -2,28 +2,22 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import type { LeadWithActivity } from '@/types';
 
 export default function LeadsPage() {
-  const router = useRouter();
   const [leads, setLeads] = useState<LeadWithActivity[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Auth guard
-  useEffect(() => {
-    const token = typeof window !== 'undefined'
-      ? (localStorage.getItem('fp_session') || sessionStorage.getItem('fp_session'))
-      : null;
-    if (!token) {
-      router.replace('/auth/login');
-    }
-  }, [router]);
-
   useEffect(() => {
     fetch('/api/leads?limit=50&sortBy=createdAt&sortOrder=desc')
-      .then(r => r.ok ? r.json() : Promise.reject(r.status))
+      .then(r => {
+        if (r.status === 401) {
+          window.location.href = '/auth/login?callbackUrl=/dashboard/leads';
+          return Promise.reject('unauthorized');
+        }
+        return r.ok ? r.json() : Promise.reject(r.status);
+      })
       .then(data => setLeads(data.leads ?? []))
       .catch(() => setLeads([]))
       .finally(() => setLoading(false));

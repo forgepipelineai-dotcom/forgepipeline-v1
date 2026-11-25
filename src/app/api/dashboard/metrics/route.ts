@@ -2,6 +2,8 @@
 // Returns real metrics from DB when available; graceful empty-state fallback if DB unreachable.
 // NOTE: No fabricated statistics. All values are 0 or derived from real data.
 
+import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 const EMPTY_METRICS = {
@@ -14,7 +16,7 @@ const EMPTY_METRICS = {
   revenueThisMonth: 0,
 };
 
-async function getMetricsFromDB() {
+async function getMetricsFromDB(organizationId: string) {
   // Dynamic import to avoid build-time DB connection
   const { prisma: db } = await import('@/lib/db/client');
 
@@ -31,24 +33,25 @@ async function getMetricsFromDB() {
   ] = await Promise.all([
     // New leads since midnight
     db.lead.count({
-      where: { createdAt: { gte: startOfDay } },
+      where: { organizationId, createdAt: { gte: startOfDay } },
     }),
     // Missed calls today (source = MISSED_CALL)
     db.lead.count({
-      where: { createdAt: { gte: startOfDay }, source: 'MISSED_CALL' },
+      where: { organizationId, createdAt: { gte: startOfDay }, source: 'MISSED_CALL' },
     }),
     // AI responses today
     db.lead.count({
-      where: { createdAt: { gte: startOfDay }, aiResponded: true },
+      where: { organizationId, createdAt: { gte: startOfDay }, aiResponded: true },
     }),
     // All open leads for pipeline value
     db.lead.findMany({
-      where: { status: { notIn: ['CLOSED_WON', 'CLOSED_LOST'] } },
+      where: { organizationId, status: { notIn: ['CLOSED_WON', 'CLOSED_LOST'] } },
       select: { estimatedValue: true },
     }),
     // Revenue this month (closed won deals)
     db.lead.findMany({
       where: {
+        organizationId,
         status: 'CLOSED_WON',
         updatedAt: { gte: startOfMonth },
       },
@@ -74,7 +77,26 @@ async function getMetricsFromDB() {
 
 export async function GET() {
   try {
-    const metrics = await getMetricsFromDB();
+    const supabase = createRouteHandlerClient({ cookies });
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { prisma } = await import('@/lib/db/client');
+    const dbUser = await prisma.user.findUnique({
+      where: { supabaseId: user.id },
+      select: { organizationId: true },
+    });
+
+    if (!dbUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    const metrics = await getMetricsFromDB(dbUser.organizationId);
     return NextResponse.json({ metrics, source: 'database', timestamp: new Date().toISOString() });
   } catch (err) {
     // Graceful fallback — DB unavailable (expected in preview/dev without DATABASE_URL)

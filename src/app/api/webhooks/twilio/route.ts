@@ -7,6 +7,7 @@ import { prisma } from '@/lib/db/client';
 import { generateAIResponse } from '@/lib/ai/respond';
 import { sendSMS, normalizePhone, isOptOut, detectEmergency } from '@/lib/twilio/client';
 import { validateTwilioSignature } from '@/lib/twilio/client';
+import { processOwnerSms } from '@/lib/ai/knowledge';
 import type { TwilioInboundMessage, TwilioMissedCall } from '@/types';
 
 // POST /api/webhooks/twilio
@@ -128,6 +129,7 @@ async function handleMissedCall(params: TwilioMissedCall) {
       callerPhone: normalizedFrom,
       config: aiConfig,
       context: 'missed_call',
+      organizationId: org.id,
     });
 
     // Send the text-back
@@ -221,6 +223,25 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
     return NextResponse.json({ ok: true, warning: 'org_not_found' });
   }
 
+  // ─────────────────────────────────────────────
+  // OWNER SMS → Business-Rules Engine (§8 Update 002)
+  // Check if this message is from the org owner.
+  // Owner phone is stored in org.ownerPhone or falls back to
+  // OWNER_PHONE_OVERRIDE env var (for Gate3 QA testing).
+  // ─────────────────────────────────────────────
+  const ownerPhone = org.ownerPhone || process.env.OWNER_PHONE_OVERRIDE || null;
+  const isOwnerMessage = !!ownerPhone && normalizedFrom === normalizePhone(ownerPhone);
+
+  if (isOwnerMessage) {
+    return await handleOwnerSms({
+      org,
+      from: normalizedFrom,
+      to: normalizedTo,
+      body: Body,
+      messageSid: MessageSid,
+    });
+  }
+
   // Find or create lead
   let lead = await prisma.lead.findFirst({
     where: { organizationId: org.id, phone: normalizedFrom },
@@ -302,6 +323,7 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
       context: 'inbound_sms',
       previousMessages: history,
       incomingMessage: Body,
+      organizationId: org.id,
     });
 
     if (aiResponse.message?.trim()) {
@@ -334,6 +356,63 @@ async function handleInboundSMS(params: TwilioInboundMessage) {
   });
 
   return smsTwimlResponse(replyBody);
+}
+
+// ─────────────────────────────────────────────
+// OWNER SMS HANDLER — routes to business-rules engine
+// ─────────────────────────────────────────────
+async function handleOwnerSms(params: {
+  org: { id: string; name: string; industry: string; phone: string | null };
+  from: string;
+  to: string;
+  body: string;
+  messageSid: string;
+}): Promise<NextResponse> {
+  const { org, from, to, body, messageSid } = params;
+
+  const result = await processOwnerSms({
+    organizationId: org.id,
+    ownerPhone: from,
+    messageBody: body,
+    messageSid,
+    businessName: org.name,
+    industry: org.industry,
+  });
+
+  // Log the inbound owner message
+  await prisma.message.create({
+    data: {
+      organizationId: org.id,
+      twilioSid: messageSid,
+      from,
+      to,
+      body,
+      direction: 'INBOUND',
+      aiGenerated: false,
+      status: 'received',
+    },
+  }).catch(() => {}); // best-effort; don't block reply
+
+  // If the engine has a reply, send it and log it
+  if (result.replyMessage) {
+    await sendSMS({ to: from, from: to, body: result.replyMessage }).catch(() => {});
+
+    await prisma.message.create({
+      data: {
+        organizationId: org.id,
+        from: to,
+        to: from,
+        body: result.replyMessage,
+        direction: 'OUTBOUND',
+        aiGenerated: true,
+        aiModel: 'knowledge-engine',
+        status: 'sent',
+      },
+    }).catch(() => {});
+  }
+
+  // TwiML empty response (we send via REST API above, not TwiML <Message>)
+  return emptyTwimlResponse();
 }
 
 function buildFallbackSmsReply(businessName: string, incomingMessage: string): string {
