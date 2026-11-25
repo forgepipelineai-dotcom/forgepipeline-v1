@@ -118,7 +118,7 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    return NextResponse.json(result, { status: result.created ? 201 : 200 });
+    return NextResponse.json(result, { status: 200 });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to complete onboarding';
     return NextResponse.json({ error: message }, { status: 500 });
