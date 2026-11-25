@@ -437,14 +437,14 @@ export async function loadApprovedRulesForPrompt(organizationId: string): Promis
     }
   }
 
-  // Explicit prohibitions derived from rules
-  const hasPriceRule = byType.has(KnowledgeItemType.PRICE);
-  if (hasPriceRule) {
-    lines.push('\nPRICING RULES:');
-    lines.push('- Never offer a "free estimate" for any service that has a configured fee above.');
-    lines.push('- Never quote a price not listed in BUSINESS RULES above.');
-    lines.push('- If asked about a service with no price rule, say the owner will confirm the cost.');
-  }
+  // Runtime constraints — always appended when ANY approved item exists.
+  // Positive framing: tell the AI what TO do when asked about pricing/estimates.
+  lines.push('\nRUNTIME CONSTRAINTS (enforced, non-negotiable):');
+  lines.push('- For ANY question about pricing, estimates, or cost — respond by stating only the specific approved facts above, then offer a callback. Nothing else.');
+  lines.push('- If a customer asks \'do you offer free estimates?\' or anything similar: do NOT answer yes or no. State only the approved price (e.g. \'Our diagnostic fee is $89\') and offer to call back.');
+  lines.push('- Never say \'free estimate\', \'no-cost estimate\', or any variation — not as an offer, not as a denial, not in any form.');
+  lines.push('- Never state what a service costs unless the exact amount is listed above.');
+  lines.push('- If a customer asks about a price not listed above, say: \'I will have someone follow up with you on that.\' Do not guess.');
 
   return { hasRules: true, promptBlock: lines.join('\n') };
 }

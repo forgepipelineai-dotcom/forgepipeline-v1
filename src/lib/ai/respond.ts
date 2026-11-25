@@ -75,11 +75,12 @@ export async function generateAIResponse(
     }
   }
 
-  // Whether to offer a free estimate depends on whether a price rule exists
-  const hasApprovedRules = rulesBlock.length > 0;
-  const estimateGuideline = hasApprovedRules
-    ? '- If a customer asks about pricing, refer to the BUSINESS RULES above. Never say "free estimate" for a service with a configured fee.'
-    : '- Offer to help schedule a free estimate or callback';
+  // Pricing/follow-up guideline — neutral wording for all orgs.
+  // "Free estimate" is NEVER the default; pricing language comes only from approved KnowledgeItems.
+  // Rule: tell the AI what TO say (positive framing) so it does not fill the gap with invented offers.
+  const estimateGuideline = rulesBlock.length > 0
+    ? '- For ANY question about pricing, estimates, or cost: state only the specific approved facts in BUSINESS RULES below, then offer a callback. Do not answer yes or no to \'do you offer free estimates\' — just state the approved price.'
+    : '- If a customer asks about pricing, estimates, or cost: say you will have someone follow up with details. Never say \'free estimate\' or commit to any price. Offer to call them back.';
 
   const systemPrompt = `You are ${personaName}, an AI assistant for ${businessName}, a ${industryContext}.
 
