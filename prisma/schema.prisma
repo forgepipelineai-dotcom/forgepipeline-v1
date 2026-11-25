@@ -15,45 +15,46 @@ datasource db {
 // ORGANIZATIONS (Client businesses / contractors)
 // ─────────────────────────────────────────────
 model Organization {
-  id          String   @id @default(cuid())
-  name        String
-  slug        String   @unique
-  industry    String   // roofer | hvac | plumber | landscaper | custom
-  phone       String?
-  email       String?
-  website     String?
-  address     String?
-  city        String?
-  state       String?
-  zip         String?
-  timezone    String   @default("America/New_York")
-  
+  id       String  @id @default(cuid())
+  name     String
+  slug     String  @unique
+  industry String // roofer | hvac | plumber | landscaper | custom
+  phone    String?
+  email    String?
+  website  String?
+  address  String?
+  city     String?
+  state    String?
+  zip      String?
+  timezone String  @default("America/New_York")
+
   // Subscription
-  stripeCustomerId     String?  @unique
-  stripeSubscriptionId String?  @unique
-  plan                 Plan     @default(STARTER)
+  stripeCustomerId     String?    @unique
+  stripeSubscriptionId String?    @unique
+  plan                 Plan       @default(STARTER)
   planStatus           PlanStatus @default(TRIAL)
   trialEndsAt          DateTime?
-  
+
   // Settings
-  aiPersona       String?  // Custom AI persona name
-  responseDelay   Int      @default(30)  // seconds before AI responds
-  businessHours   Json?    // { mon: { open: "08:00", close: "17:00" }, ... }
-  afterHoursMsg   String?
-  
+  aiPersona     String? // Custom AI persona name
+  responseDelay Int     @default(30) // seconds before AI responds
+  businessHours Json? // { mon: { open: "08:00", close: "17:00" }, ... }
+  afterHoursMsg String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   // Relations
-  users       User[]
-  leads       Lead[]
-  campaigns   Campaign[]
-  workflows   Workflow[]
-  calls       CallLog[]
-  messages    Message[]
-  analytics   AnalyticsEvent[]
-  webhooks    WebhookEndpoint[]
-  apiKeys     ApiKey[]
+  users        User[]
+  leads        Lead[]
+  campaigns    Campaign[]
+  workflows    Workflow[]
+  calls        CallLog[]
+  appointments Appointment[]
+  messages     Message[]
+  analytics    AnalyticsEvent[]
+  webhooks     WebhookEndpoint[]
+  apiKeys      ApiKey[]
   integrations Integration[]
 
   @@map("organizations")
@@ -70,7 +71,7 @@ model User {
   phone          String?
   role           Role    @default(MEMBER)
   organizationId String
-  
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -83,49 +84,50 @@ model User {
 // LEADS
 // ─────────────────────────────────────────────
 model Lead {
-  id             String     @id @default(cuid())
+  id             String @id @default(cuid())
   organizationId String
-  
+
   // Contact info
-  name           String?
-  phone          String
-  email          String?
-  address        String?
-  city           String?
-  state          String?
-  
+  name    String?
+  phone   String
+  email   String?
+  address String?
+  city    String?
+  state   String?
+
   // Lead details
-  source         LeadSource @default(MISSED_CALL)
-  status         LeadStatus @default(NEW)
-  stage          String     @default("new")  // new | contacted | qualified | demo | closed | lost
-  priority       Priority   @default(MEDIUM)
-  
+  source   LeadSource @default(MISSED_CALL)
+  status   LeadStatus @default(NEW)
+  stage    String     @default("new") // new | contacted | qualified | demo | closed | lost
+  priority Priority   @default(MEDIUM)
+
   // Job details
-  jobType        String?    // roof repair | hvac install | plumbing | etc
+  jobType        String? // roof repair | hvac install | plumbing | etc
   jobDescription String?
   estimatedValue Float?
-  
+
   // AI tracking
-  aiResponded    Boolean    @default(false)
-  aiResponseAt   DateTime?
-  aiScore        Int?       // 0-100 lead quality score
-  
+  aiResponded  Boolean   @default(false)
+  aiResponseAt DateTime?
+  aiScore      Int? // 0-100 lead quality score
+
   // Assignment
-  assignedTo     String?
-  
+  assignedTo String?
+
   // GHL sync
-  ghlContactId   String?
+  ghlContactId     String?
   ghlOpportunityId String?
-  
-  notes          String?
-  tags           String[]
-  
+
+  notes String?
+  tags  String[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   messages     Message[]
   calls        CallLog[]
+  appointments Appointment[]
   activities   LeadActivity[]
 
   @@index([organizationId, status])
@@ -137,28 +139,28 @@ model Lead {
 // CALL LOGS (Missed calls + answered calls)
 // ─────────────────────────────────────────────
 model CallLog {
-  id             String     @id @default(cuid())
+  id             String  @id @default(cuid())
   organizationId String
   leadId         String?
-  
-  twilioCallSid  String     @unique
-  from           String     // caller phone
-  to             String     // business phone
-  direction      String     @default("inbound")
-  status         String     // missed | answered | voicemail
-  duration       Int        @default(0)  // seconds
-  
+
+  twilioCallSid String @unique
+  from          String // caller phone
+  to            String // business phone
+  direction     String @default("inbound")
+  status        String // missed | answered | voicemail
+  duration      Int    @default(0) // seconds
+
   // AI response triggered
-  textBackSent   Boolean    @default(false)
-  textBackAt     DateTime?
-  textBackMsg    String?
-  
-  recordingUrl   String?
-  voicemailUrl   String?
-  transcription  String?
-  
+  textBackSent Boolean   @default(false)
+  textBackAt   DateTime?
+  textBackMsg  String?
+
+  recordingUrl  String?
+  voicemailUrl  String?
+  transcription String?
+
   occurredAt DateTime @default(now())
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lead         Lead?        @relation(fields: [leadId], references: [id])
 
@@ -167,28 +169,58 @@ model CallLog {
 }
 
 // ─────────────────────────────────────────────
+// APPOINTMENTS
+// ─────────────────────────────────────────────
+model Appointment {
+  id             String  @id @default(cuid())
+  organizationId String
+  leadId         String?
+
+  status AppointmentStatus @default(SCHEDULED)
+  source AppointmentSource @default(MANUAL)
+
+  startTime DateTime
+  endTime   DateTime?
+
+  serviceType        String?
+  location           String?
+  notes              String?
+  externalCalendarId String?
+  externalEventId    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lead         Lead?        @relation(fields: [leadId], references: [id])
+
+  @@index([organizationId, startTime])
+  @@map("appointments")
+}
+
+// ─────────────────────────────────────────────
 // MESSAGES (SMS conversations)
 // ─────────────────────────────────────────────
 model Message {
-  id             String      @id @default(cuid())
+  id             String  @id @default(cuid())
   organizationId String
   leadId         String?
-  
-  twilioSid      String?     @unique
-  from           String
-  to             String
-  body           String
-  direction      MessageDirection
-  channel        String      @default("sms")  // sms | email | dm
-  
+
+  twilioSid String?          @unique
+  from      String
+  to        String
+  body      String
+  direction MessageDirection
+  channel   String           @default("sms") // sms | email | dm
+
   // AI flag
-  aiGenerated    Boolean     @default(false)
-  aiModel        String?
-  
-  status         String      @default("sent")  // sent | delivered | read | failed
-  
+  aiGenerated Boolean @default(false)
+  aiModel     String?
+
+  status String @default("sent") // sent | delivered | read | failed
+
   sentAt DateTime @default(now())
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   lead         Lead?        @relation(fields: [leadId], references: [id])
 
@@ -200,23 +232,23 @@ model Message {
 // WORKFLOWS (Automation sequences)
 // ─────────────────────────────────────────────
 model Workflow {
-  id             String   @id @default(cuid())
+  id             String          @id @default(cuid())
   organizationId String
   name           String
   description    String?
   trigger        WorkflowTrigger
-  isActive       Boolean  @default(true)
-  
+  isActive       Boolean         @default(true)
+
   // Workflow steps stored as JSON
-  steps          Json     // Array of WorkflowStep objects
-  
+  steps Json // Array of WorkflowStep objects
+
   // Stats
-  totalRuns      Int      @default(0)
-  successRuns    Int      @default(0)
-  
+  totalRuns   Int @default(0)
+  successRuns Int @default(0)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("workflows")
@@ -231,25 +263,25 @@ model Campaign {
   name           String
   type           CampaignType   @default(SMS)
   status         CampaignStatus @default(DRAFT)
-  
+
   // Target
   targetIndustry String?
   targetCity     String?
   targetState    String?
-  
+
   // Content
-  messages       Json    // Array of { delay: number, message: string }
-  
+  messages Json // Array of { delay: number, message: string }
+
   // Stats
-  totalSent      Int     @default(0)
-  totalOpened    Int     @default(0)
-  totalReplied   Int     @default(0)
-  totalConverted Int     @default(0)
-  
+  totalSent      Int @default(0)
+  totalOpened    Int @default(0)
+  totalReplied   Int @default(0)
+  totalConverted Int @default(0)
+
   scheduledAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("campaigns")
@@ -259,14 +291,14 @@ model Campaign {
 // LEAD ACTIVITIES (Audit trail)
 // ─────────────────────────────────────────────
 model LeadActivity {
-  id          String   @id @default(cuid())
+  id          String @id @default(cuid())
   leadId      String
-  type        String   // call | sms | email | status_change | note | ai_response
+  type        String // call | sms | email | status_change | note | ai_response
   description String
   metadata    Json?
-  
+
   createdAt DateTime @default(now())
-  
+
   lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
 
   @@index([leadId])
@@ -277,13 +309,13 @@ model LeadActivity {
 // ANALYTICS EVENTS
 // ─────────────────────────────────────────────
 model AnalyticsEvent {
-  id             String   @id @default(cuid())
+  id             String @id @default(cuid())
   organizationId String
-  event          String   // lead.created | call.missed | sms.sent | deal.closed
+  event          String // lead.created | call.missed | sms.sent | deal.closed
   properties     Json?
-  
+
   occurredAt DateTime @default(now())
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, event, occurredAt])
@@ -294,22 +326,22 @@ model AnalyticsEvent {
 // INTEGRATIONS (GHL, Zapier, etc.)
 // ─────────────────────────────────────────────
 model Integration {
-  id             String          @id @default(cuid())
+  id             String              @id @default(cuid())
   organizationId String
   provider       IntegrationProvider
-  isActive       Boolean         @default(true)
-  
+  isActive       Boolean             @default(true)
+
   // Auth
   accessToken    String?
   refreshToken   String?
   tokenExpiresAt DateTime?
-  
+
   // Config
-  config         Json?           // provider-specific config
-  
+  config Json? // provider-specific config
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, provider])
@@ -326,9 +358,9 @@ model WebhookEndpoint {
   events         String[] // events to fire on
   secret         String
   isActive       Boolean  @default(true)
-  
+
   createdAt DateTime @default(now())
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("webhook_endpoints")
@@ -338,16 +370,16 @@ model WebhookEndpoint {
 // API KEYS
 // ─────────────────────────────────────────────
 model ApiKey {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   organizationId String
   name           String
-  key            String   @unique
+  key            String    @unique
   lastUsedAt     DateTime?
   expiresAt      DateTime?
-  isActive       Boolean  @default(true)
-  
+  isActive       Boolean   @default(true)
+
   createdAt DateTime @default(now())
-  
+
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("api_keys")
@@ -357,9 +389,9 @@ model ApiKey {
 // ENUMS
 // ─────────────────────────────────────────────
 enum Plan {
-  STARTER   // $297/mo - 1 location, 500 contacts
-  PRO       // $597/mo - 3 locations, 2000 contacts  
-  AGENCY    // $997/mo - unlimited locations
+  STARTER // $297/mo - 1 location, 500 contacts
+  PRO // $597/mo - 3 locations, 2000 contacts  
+  AGENCY // $997/mo - unlimited locations
 }
 
 enum PlanStatus {
@@ -401,6 +433,21 @@ enum Priority {
   MEDIUM
   HIGH
   URGENT
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELED
+  NO_SHOW
+}
+
+enum AppointmentSource {
+  MANUAL
+  AI_BOOKED
+  GHL_SYNC
+  CALENDAR_SYNC
 }
 
 enum MessageDirection {
@@ -446,12 +493,12 @@ enum IntegrationProvider {
 // Unique constraint on idempotencyKey prevents duplicate processing
 // across serverless instances, cold starts, and GHL retries.
 model WebhookEvent {
-  id              String   @id @default(cuid())
-  idempotencyKey  String   @unique           // locationId:type:eventId
-  source          String                     // "ghl" | "twilio" | "stripe"
-  eventType       String                     // ContactCreate | FormSubmit | etc.
-  processedAt     DateTime @default(now())
-  expiresAt       DateTime                   // prune records older than 7d via cron
+  id             String   @id @default(cuid())
+  idempotencyKey String   @unique // locationId:type:eventId
+  source         String // "ghl" | "twilio" | "stripe"
+  eventType      String // ContactCreate | FormSubmit | etc.
+  processedAt    DateTime @default(now())
+  expiresAt      DateTime // prune records older than 7d via cron
 
   @@index([source, eventType])
   @@index([expiresAt])
