@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ForgePipeline AI brand tokens — used by dashboard CSS module */
+:root {
+  --fp-bg: #0B1321;
+  --fp-card: #152033;
+  --fp-copper: #B87333;
+  --fp-text: #fff;
+  --fp-muted: #8a9bb0;
+  --fp-border: #3a4d63;
+  --fp-green: #22c55e;
+  --fp-red: #fb7185;
+  --fp-amber: #fbbf24;
+  --fp-indigo: #a5b4fc;
+}
+
 @layer base {
   :root {
     --background: 0 0% 3%;
