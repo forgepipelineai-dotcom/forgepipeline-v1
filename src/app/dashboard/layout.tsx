@@ -1,79 +1,62 @@
-// ForgePipeline AI - Dashboard Layout with proper landmark structure
+// ForgePipeline AI — Dashboard Layout (ChatGPT reference design)
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import s from './dashboard.module.css';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://forgepipelineai.com'),
   title: 'Dashboard — ForgePipeline AI',
   description: 'Your ForgePipeline AI command center — leads, pipeline, AI activity.',
-  robots: { index: false, follow: false }, // Dashboard is private
+  robots: { index: false, follow: false },
 };
+
+// Inline SVG forge mark (matches mock)
+function ForgeMark() {
+  return (
+    <svg viewBox="0 0 32 32" fill="currentColor" width={24} height={24} aria-hidden>
+      <path d="M5 5h22v6H12v4h11l-5 6h-6v6H5z" />
+      <path d="m25 14 4 4-8 9h-6z" opacity={0.65} />
+    </svg>
+  );
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-black text-white">
-      {/* Skip nav for keyboard/screen reader users */}
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-green-500 focus:text-black focus:px-4 focus:py-2 focus:rounded"
-      >
-        Skip to main content
-      </a>
+    <div style={{ background: 'var(--bg, #0B1321)', color: 'var(--text, #fff)', minHeight: '100vh', fontFamily: 'system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif' }}>
+      <a href="#main-content" className="sr-only focus:not-sr-only">Skip to main content</a>
 
-      {/* Site header / primary navigation */}
-      <header role="banner" className="border-b border-zinc-900 bg-black sticky top-0 z-40">
-        <nav
-          role="navigation"
-          aria-label="Dashboard navigation"
-          className="flex items-center justify-between px-8 py-4 max-w-screen-2xl mx-auto"
-        >
-          {/* Brand */}
-          <Link href="/" aria-label="ForgePipeline AI — go to home page" className="flex items-center gap-2">
-            <div
-              className="w-8 h-8 rounded bg-green-500 flex items-center justify-center"
-              aria-hidden="true"
-            >
-              <span className="text-black font-black text-sm">FP</span>
-            </div>
-            <span className="font-black text-lg tracking-tight">ForgePipeline</span>
-            <span className="text-xs text-green-400 font-mono" aria-hidden="true">AI</span>
+      {/* NAV */}
+      <header className={s.navWrap} role="banner">
+        <nav className={s.nav} aria-label="Dashboard navigation">
+          <Link href="/dashboard" className={s.brand}>
+            <span className={s.mark}><ForgeMark /></span>
+            ForgePipeline <b className={s.brandCopper}>AI</b>
           </Link>
 
-          {/* Primary nav links */}
-          <ul role="list" className="flex items-center gap-6 list-none m-0 p-0">
-            <li>
-              <Link
-                href="/dashboard"
-                className="text-sm text-zinc-400 hover:text-white transition"
-                aria-current="page"
-              >
-                Overview
-              </Link>
-            </li>
-            <li>
-              <Link href="/dashboard/leads" className="text-sm text-zinc-400 hover:text-white transition">
-                Leads
-              </Link>
-            </li>
-            <li>
-              <Link href="/onboarding" className="text-sm text-zinc-400 hover:text-white transition">
-                Settings
-              </Link>
-            </li>
-          </ul>
+          <div className={s.links}>
+            <Link href="/dashboard" className={`${s.link} ${s.linkActive}`}>Overview</Link>
+            <Link href="/dashboard/leads" className={s.link}>Leads</Link>
+            <Link href="/dashboard" className={s.link}>Calls</Link>
+            <Link href="/dashboard" className={s.link}>SMS</Link>
+            <Link href="/onboarding" className={s.link}>Settings</Link>
+          </div>
+
+          <div className={s.account}>
+            <span className={s.orgBadge}>Forge Pipeline LLC</span>
+            <span className={s.avatar} aria-label="Account: Trevor Green">TG</span>
+          </div>
         </nav>
       </header>
 
-      {/* Main content area */}
-      <main id="main-content" role="main" aria-label="Dashboard content" className="max-w-screen-2xl mx-auto px-8 py-8">
+      {/* MAIN */}
+      <main id="main-content" role="main">
         {children}
       </main>
 
-      {/* Site footer */}
-      <footer role="contentinfo" aria-label="Dashboard footer" className="border-t border-zinc-900 mt-16 py-6 px-8 text-center">
-        <p className="text-xs text-zinc-700">
-          ForgePipeline AI © {new Date().getFullYear()} — All rights reserved.
-        </p>
+      {/* FOOTER */}
+      <footer className={s.footer} role="contentinfo">
+        <span>ForgePipeline AI © 2026 — All rights reserved.</span>
+        <span className={s.footerDemo}>FORGE / AI EMPLOYEE PLATFORM</span>
       </footer>
     </div>
   );
