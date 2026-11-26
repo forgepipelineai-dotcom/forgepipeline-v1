@@ -23,7 +23,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     name: 'Starter',
     price: 297,
     interval: 'month',
-    stripePriceId: process.env.STRIPE_STARTER_PRICE_ID || 'price_starter',
+    stripePriceId: process.env.STRIPE_STARTER_PRICE_ID ?? '',
     features: [
       'AI missed-call text-back (unlimited)',
       'AI SMS conversation replies',
@@ -45,7 +45,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     name: 'Pro',
     price: 597,
     interval: 'month',
-    stripePriceId: process.env.STRIPE_PRO_PRICE_ID || 'price_pro',
+    stripePriceId: process.env.STRIPE_PRO_PRICE_ID ?? '',
     features: [
       'Everything in Starter',
       'Up to 3 business locations',
@@ -68,7 +68,7 @@ export const PRICING_PLANS: PricingPlan[] = [
     name: 'Agency',
     price: 997,
     interval: 'month',
-    stripePriceId: process.env.STRIPE_AGENCY_PRICE_ID || 'price_agency',
+    stripePriceId: process.env.STRIPE_AGENCY_PRICE_ID ?? '',
     features: [
       'Everything in Pro',
       'Unlimited locations',
