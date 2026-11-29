@@ -29,7 +29,7 @@ const PLANS: { id: Plan; name: string; price: number; tagline: string; features:
   },
   {
     id: 'pro',
-    name: 'Pro',
+    name: 'Growth',
     price: 597,
     tagline: 'Best for growing operations',
     features: [
@@ -45,11 +45,11 @@ const PLANS: { id: Plan; name: string; price: number; tagline: string; features:
   },
   {
     id: 'agency',
-    name: 'Agency',
+    name: 'Professional',
     price: 997,
     tagline: 'Unlimited scale + white-label',
     features: [
-      'Everything in Pro',
+      'Everything in Growth',
       'Unlimited locations',
       'Unlimited contacts',
       'White-label ready',

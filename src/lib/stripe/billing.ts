@@ -42,7 +42,7 @@ export const PRICING_PLANS: PricingPlan[] = [
   },
   {
     id: 'pro',
-    name: 'Pro',
+    name: 'Growth',
     price: 597,
     interval: 'month',
     stripePriceId: process.env.STRIPE_PRO_PRICE_ID ?? '',
@@ -65,12 +65,12 @@ export const PRICING_PLANS: PricingPlan[] = [
   },
   {
     id: 'agency',
-    name: 'Agency',
+    name: 'Professional',
     price: 997,
     interval: 'month',
     stripePriceId: process.env.STRIPE_AGENCY_PRICE_ID ?? '',
     features: [
-      'Everything in Pro',
+      'Everything in Growth',
       'Unlimited locations',
       'Unlimited contacts',
       'White-label ready',
