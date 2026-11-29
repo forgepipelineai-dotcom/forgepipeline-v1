@@ -97,7 +97,21 @@ export async function GET() {
     }
 
     const metrics = await getMetricsFromDB(dbUser.organizationId);
-    return NextResponse.json({ metrics, source: 'database', timestamp: new Date().toISOString() });
+
+    // Include billing data for the billing page
+    const org = await prisma.organization.findUnique({
+      where: { id: dbUser.organizationId },
+      select: { plan: true, planStatus: true, stripeCustomerId: true },
+    });
+    const billing = org
+      ? {
+          plan: org.plan?.toLowerCase() ?? null,
+          planStatus: org.planStatus?.toLowerCase() ?? null,
+          stripeCustomerId: org.stripeCustomerId ?? null,
+        }
+      : null;
+
+    return NextResponse.json({ metrics, billing, source: 'database', timestamp: new Date().toISOString() });
   } catch (err) {
     // Graceful fallback — DB unavailable (expected in preview/dev without DATABASE_URL)
     const message = err instanceof Error ? err.message : 'Database unavailable';
