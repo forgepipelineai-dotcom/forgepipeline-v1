@@ -22,6 +22,25 @@ test.describe('Production Next.js App', () => {
     const r = await page.goto(`${PROD}/auth/register`, {waitUntil:'domcontentloaded', timeout:15000});
     expect(r?.status()).toBeLessThan(400);
   });
+  // Gate 3 regression: every auth link must resolve — no 404s
+  test('forgot-password page loads (no 404)', async ({page}) => {
+    const r = await page.goto(`${PROD}/auth/forgot-password`, {waitUntil:'domcontentloaded', timeout:15000});
+    expect(r?.status()).toBe(200);
+    // Page must contain the forgot-password heading, not an error page
+    await expect(page.getByRole('heading', {name: /forgot your password/i})).toBeVisible();
+  });
+  test('reset-password page loads (no 404)', async ({page}) => {
+    const r = await page.goto(`${PROD}/auth/reset-password`, {waitUntil:'domcontentloaded', timeout:15000});
+    expect(r?.status()).toBe(200);
+    // Page must render (either spinner, expired-link, or the form) — not a blank page or 404
+    // 'Reset Password — ForgePipeline AI' should be in the title
+    await expect(page).toHaveTitle(/Reset Password/);
+  });
+  test('forgot-password link exists on login page', async ({page}) => {
+    await page.goto(`${PROD}/auth/login`, {waitUntil:'domcontentloaded', timeout:15000});
+    const link = page.locator('a[href="/auth/forgot-password"]');
+    await expect(link).toBeVisible();
+  });
   test('onboarding page loads', async ({page}) => {
     const r = await page.goto(`${PROD}/onboarding`, {waitUntil:'domcontentloaded', timeout:15000});
     expect(r?.status()).toBeLessThan(400);
