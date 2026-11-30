@@ -108,14 +108,16 @@ export async function createCheckoutSession({
   organizationId,
   successUrl,
   cancelUrl,
+  couponId,
 }: {
   customerId: string;
   priceId: string;
   organizationId: string;
   successUrl: string;
   cancelUrl: string;
+  couponId?: string;
 }) {
-  return getStripe().checkout.sessions.create({
+  const sessionParams: Parameters<typeof getStripe().checkout.sessions.create>[0] = {
     customer: customerId,
     payment_method_types: ['card'],
     line_items: [{ price: priceId, quantity: 1 }],
@@ -127,8 +129,12 @@ export async function createCheckoutSession({
       trial_period_days: 14,
       metadata: { organizationId },
     },
-    allow_promotion_codes: true,
-  });
+    allow_promotion_codes: !couponId, // disable promo code UI when coupon applied directly
+  };
+  if (couponId) {
+    sessionParams.discounts = [{ coupon: couponId }];
+  }
+  return getStripe().checkout.sessions.create(sessionParams);
 }
 
 // Create a billing portal session

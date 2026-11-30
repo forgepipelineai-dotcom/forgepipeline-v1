@@ -10,6 +10,7 @@ const checkoutSchema = z.object({
   plan: z.enum(['starter', 'pro', 'agency']),
   successUrl: z.string().url().optional(),
   cancelUrl: z.string().url().optional(),
+  couponId: z.string().optional(),
 });
 
 function getBaseUrl(request: NextRequest) {
@@ -86,6 +87,7 @@ export async function POST(request: NextRequest) {
       organizationId: dbUser.organizationId,
       successUrl,
       cancelUrl,
+      couponId: parsed.data.couponId,
     });
 
     if (!session.url) {
