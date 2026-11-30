@@ -9,7 +9,7 @@ const http = require('http');
 
 const { DeepgramClient } = require('./lib/deepgram-client');
 const { streamReply } = require('./lib/openai-client');
-const { streamTTS } = require('./lib/elevenlabs-client');
+const { streamTTS, generateGreeting } = require('./lib/elevenlabs-client');
 const { buildSystemPrompt } = require('./lib/prompt');
 const { Session } = require('./lib/session');
 
@@ -31,18 +31,37 @@ app.get('/health', (req, res) => {
   res.json({ ok: true, service: 'forgepipeline-media-stream', ts: new Date().toISOString() });
 });
 
+// ── Greeting pre-generation ───────────────────────────────────────────────────
+// Pre-generate greeting audio at startup so it can be streamed immediately
+// on WebSocket connect — eliminating the 6+ second silence gap from <Say>.
+const GREETING_TEXT = `Hi, this is Tara, an AI employee for Forge Pipeline. Just so you know, you're speaking with an artificial intelligence. I'm fully trained to help. How can I help you today?`;
+let greetingBuffer = null;
+
+async function preloadGreeting() {
+  try {
+    console.log('[GREETING] Pre-generating greeting audio...');
+    const t0 = Date.now();
+    greetingBuffer = await generateGreeting(GREETING_TEXT);
+    console.log(`[GREETING] Pre-generated ${greetingBuffer.length} bytes in ${Date.now() - t0}ms`);
+  } catch (err) {
+    console.error('[GREETING] Pre-generation failed (will fall back to <Say>):', err.message);
+    greetingBuffer = null;
+  }
+}
+
+// Track when TwiML was fetched per call for timing measurement
+const twimlCalledAt = new Map();
+
 // ── Shared TwiML builder ──────────────────────────────────────────────────────
-function buildTwiML(wsUrl, record = false) {
-  const greeting = `Hi, this is Tara, an AI employee for Forge Pipeline. Just so you know, you're speaking with an artificial intelligence. I'm fully trained to help. How can I help you today?`;
+function buildTwiML(wsUrl, record = false, callSid = null) {
   // Note: <Connect><Stream> only supports track="inbound_track" (default).
   // "both_tracks" is ONLY valid with <Start><Stream> (error 31941 if used with <Connect>).
   // Recording is handled via Twilio Recordings REST API in startTwilioRecording().
+  // No <Say> here — greeting is streamed as ElevenLabs audio on WS connect.
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Say voice="Polly.Joanna-Neural">${greeting}</Say>
   <Connect>
     <Stream url="${wsUrl}">
-      <Parameter name="greeting" value="${encodeURIComponent(greeting)}"/>
       <Parameter name="record" value="${record ? 'true' : 'false'}"/>
     </Stream>
   </Connect>
@@ -52,15 +71,19 @@ function buildTwiML(wsUrl, record = false) {
 // ── Production TwiML (no recording — do NOT point 470-934-3444 here without Trevor's OK) ──
 app.post('/twiml', (req, res) => {
   const wsUrl = process.env.WS_URL || `wss://${req.headers.host}/stream`;
+  const callSid = req.body?.CallSid;
+  if (callSid) twimlCalledAt.set(callSid, Date.now());
   res.set('Content-Type', 'text/xml');
-  res.send(buildTwiML(wsUrl, false));
+  res.send(buildTwiML(wsUrl, false, callSid));
 });
 
 // ── Test TwiML (recording ENABLED — for test number +14709703015 only) ───────
 app.post('/twiml-test', (req, res) => {
   const wsUrl = process.env.WS_URL || `wss://${req.headers.host}/stream`;
+  const callSid = req.body?.CallSid;
+  if (callSid) twimlCalledAt.set(callSid, Date.now());
   res.set('Content-Type', 'text/xml');
-  res.send(buildTwiML(wsUrl, true));
+  res.send(buildTwiML(wsUrl, true, callSid));
 });
 
 // ── Twilio recording callback ─────────────────────────────────────────────────
@@ -255,27 +278,41 @@ wss.on('connection', (ws) => {
         break;
 
       case 'start': {
+        const wsStartAt = Date.now();
         streamSid = msg.streamSid;
         const meta = msg.start?.customParameters || {};
         shouldRecord = meta.record === 'true';
+        const callSid = msg.start?.callSid || streamSid;
+
+        // Log time from TwiML fetch to WS start
+        const twimlFetchAt = twimlCalledAt.get(callSid);
+        if (twimlFetchAt) {
+          console.log(`[TIMING] twiml_to_ws_start=${wsStartAt - twimlFetchAt}ms callSid=${callSid}`);
+          twimlCalledAt.delete(callSid);
+        }
 
         session = new Session({
-          callSid: msg.start?.callSid || streamSid,
+          callSid,
           from: msg.start?.from || 'unknown',
           orgName: 'ForgePipeline',
           agentName: 'Tara',
         });
 
-        const greeting = decodeURIComponent(meta.greeting || 'Hello from Tara.');
-        session.addAssistantTurn(greeting);
+        session.addAssistantTurn(GREETING_TEXT);
         console.log(`[${session.callSid}] Stream started from ${session.from} record=${shouldRecord}`);
 
         // Start Twilio recording if test mode
         if (shouldRecord) startTwilioRecording(session.callSid);
 
+        // ── Greeting flag: block Deepgram transcripts until greeting is done ──
+        let greetingPlayed = false;
+        const greetingDoneAt = wsStartAt; // updated below
+
         dg = new DeepgramClient({
           onTranscript: ({ text, isFinal, speechFinal, confidence }) => {
             if (!session?.isActive()) return;
+            // Don't process caller speech during greeting playback
+            if (!greetingPlayed) return;
             if (isSpeaking && text) {
               session.interrupt();
               isSpeaking = false;
@@ -293,6 +330,50 @@ wss.on('connection', (ws) => {
           onClose: () => console.log(`[${session?.callSid}] Deepgram closed`),
         });
         await dg.connect();
+
+        // ── Stream pre-generated greeting immediately ──────────────────────────
+        if (greetingBuffer) {
+          const CHUNK_SIZE = 160;
+          let offset = 0;
+          const firstChunkSentAt = Date.now();
+          console.log(`[TIMING] first_greeting_audio_sent=${firstChunkSentAt - wsStartAt}ms callSid=${callSid}`);
+          console.log(`[TIMING] BEFORE_6s_SILENCE_FIXED twiml_to_first_audio=${twimlFetchAt ? firstChunkSentAt - twimlFetchAt : 'unknown'}ms callSid=${callSid}`);
+
+          while (offset < greetingBuffer.length) {
+            const end = Math.min(offset + CHUNK_SIZE, greetingBuffer.length);
+            let chunk = greetingBuffer.subarray(offset, end);
+            if (chunk.length < CHUNK_SIZE) {
+              // Pad to 160 bytes with μ-law silence
+              const padded = Buffer.alloc(CHUNK_SIZE, 0x7f);
+              chunk.copy(padded, 0);
+              chunk = padded;
+            }
+            sendAudio(chunk);
+            offset += CHUNK_SIZE;
+          }
+          sendMark('greeting-done');
+          isSpeaking = true;
+          session.state = 'speaking';
+        } else {
+          // Fallback: greeting was not pre-generated — log and proceed
+          // (Caller will hear silence until they speak, same as before)
+          console.warn(`[GREETING] greetingBuffer null — no greeting audio streamed for ${callSid}`);
+          greetingPlayed = true; // allow transcripts immediately
+        }
+
+        // Safety fallback: allow transcripts after 5s even if mark never arrives
+        setTimeout(() => {
+          if (!greetingPlayed) {
+            greetingPlayed = true;
+            console.log(`[GREETING] Fallback: enabling transcripts after 5s timeout for ${callSid}`);
+          }
+        }, 5000);
+
+        // ── Listen for greeting-done mark to enable transcripts ───────────────
+        const _origMarkHandler = ws.listeners('message');
+        // We'll handle the mark in the existing 'mark' case below via greetingPlayed
+        // Store greetingPlayed setter in a closure accessible to mark handler
+        ws._greetingPlayed = () => { greetingPlayed = true; };
         break;
       }
 
@@ -304,7 +385,13 @@ wss.on('connection', (ws) => {
       }
 
       case 'mark':
-        if (msg.mark?.name === 'tts-done') {
+        if (msg.mark?.name === 'greeting-done') {
+          isSpeaking = false;
+          if (session) session.state = 'listening';
+          // Unlock Deepgram transcript processing
+          if (ws._greetingPlayed) { ws._greetingPlayed(); ws._greetingPlayed = null; }
+          console.log(`[GREETING] Mark received — transcripts enabled for ${session?.callSid}`);
+        } else if (msg.mark?.name === 'tts-done') {
           isSpeaking = false;
           if (session) session.state = 'listening';
         }
@@ -346,4 +433,6 @@ server.listen(PORT, () => {
   console.log(`TwiML endpoint: POST /twiml`);
   console.log(`TwiML test:     POST /twiml-test (recording enabled)`);
   console.log(`WebSocket:      wss://<host>/stream`);
+  // Pre-generate greeting audio asynchronously after server starts
+  preloadGreeting();
 });

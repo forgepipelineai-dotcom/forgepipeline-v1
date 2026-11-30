@@ -121,4 +121,77 @@ function streamTTS({ text, voiceId, onChunk, onDone, onError, latencyLog }) {
   };
 }
 
-module.exports = { streamTTS };
+/**
+ * Generates greeting audio as a single Buffer (μ-law 8kHz).
+ * Used to pre-generate the greeting on startup and stream it
+ * immediately on WebSocket connect — avoiding the <Say> latency gap.
+ *
+ * Returns a Promise<Buffer> with the complete audio.
+ */
+async function generateGreeting(text, voiceId) {
+  const apiKey = process.env.ELEVENLABS_API_KEY;
+  const voice = voiceId || process.env.ELEVENLABS_VOICE_ID || 'hpp4J3VqNfWAUOO0d1Us';
+
+  return new Promise((resolve, reject) => {
+    const wsUrl =
+      `wss://api.elevenlabs.io/v1/text-to-speech/${voice}/stream-input` +
+      `?model_id=eleven_flash_v2_5&output_format=ulaw_8000&optimize_streaming_latency=4`;
+
+    const ws = new WebSocket(wsUrl, { headers: { 'xi-api-key': apiKey } });
+    const chunks = [];
+    let finished = false;
+
+    ws.on('open', () => {
+      ws.send(JSON.stringify({
+        text: ' ',
+        voice_settings: {
+          stability: 0.55,
+          similarity_boost: 0.75,
+          style: 0.4,
+          use_speaker_boost: true,
+        },
+        generation_config: {
+          chunk_length_schedule: [50, 120, 160, 250],
+        },
+      }));
+      ws.send(JSON.stringify({ text, flush: true }));
+      ws.send(JSON.stringify({ text: '' }));
+    });
+
+    ws.on('message', (raw) => {
+      let msg;
+      try { msg = JSON.parse(raw); } catch { return; }
+
+      if (msg.error) {
+        if (!finished) { finished = true; reject(new Error(`ElevenLabs: ${JSON.stringify(msg.error)}`)); }
+        ws.close();
+        return;
+      }
+
+      if (msg.audio) {
+        chunks.push(Buffer.from(msg.audio, 'base64'));
+      }
+
+      if (msg.isFinal) {
+        finished = true;
+        ws.close();
+        resolve(Buffer.concat(chunks));
+      }
+    });
+
+    ws.on('error', (err) => {
+      if (!finished) { finished = true; reject(err); }
+    });
+
+    ws.on('close', () => {
+      // Safety resolve if isFinal never arrived
+      if (!finished) {
+        finished = true;
+        if (chunks.length > 0) resolve(Buffer.concat(chunks));
+        else reject(new Error('ElevenLabs WS closed without audio'));
+      }
+    });
+  });
+}
+
+module.exports = { streamTTS, generateGreeting };
