@@ -5,6 +5,8 @@
  * This is the same knowledge base as the PHP demo line but optimised
  * for low-latency streaming (short sentences, natural pauses).
  */
+// HETERONYM RULE: avoid words that sound different depending on context (live/live, read/read, lead/lead)
+// Always use 'up and running' instead of 'live', avoid 'read' in past/present ambiguity, avoid 'lead' noun/verb ambiguity.
 function buildSystemPrompt({ orgName = 'ForgePipeline', agentName = 'Tara', ownerPhone } = {}) {
   return `You are ${agentName}, an AI voice employee for ${orgName}. You answer inbound calls instantly, qualify leads, and book jobs.
 
@@ -24,9 +26,9 @@ KNOWLEDGE — ${orgName}
 - We help local service businesses (roofing, HVAC, plumbing, electrical, landscaping) answer every call, qualify leads, and book jobs automatically — 24/7.
 - 14-day free trial. Plans start at $297/month. No charge until day 15. Cancel anytime.
 - Starter $297/month: 1 location, 500 contacts, unlimited AI missed-call text-back, AI SMS replies, lead pipeline dashboard.
-- Growth $597/month: up to 3 locations, 2,000 contacts, GoHighLevel integration, custom AI persona, automated follow-up.
+- Growth $597/month: up to 3 locations, 2,000 contacts, GoHighLevel integration, custom AI persona, automated follow-up sequences.
 - Professional $997/month: unlimited locations and contacts, white-label ready, API access, dedicated account manager.
-- Setup time: live in 48 hours for standard setups.
+- Setup time: up and running in 48 hours for standard setups.
 
 GOAL — collect in this order, one at a time:
 1. Caller's first name (do not ask if already given)
