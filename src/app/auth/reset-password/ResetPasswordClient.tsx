@@ -16,28 +16,63 @@ export function ResetPasswordClient() {
   // Supabase embeds the recovery token in the URL hash — wait for it to be parsed
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        setSessionReady(true);
-      } else if (event === 'SIGNED_IN' && !sessionReady) {
-        // User somehow landed here already signed in without a recovery token
-        setSessionReady(true);
+    let mounted = true;
+
+    async function initSession() {
+      // 1. Check if there's a 'code' query param (PKCE flow)
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code');
+      if (code) {
+        try {
+          const { error } = await supabase.auth.exchangeCodeForSession(code);
+          if (!mounted) return;
+          if (error) {
+            setStatus('invalid');
+            return;
+          }
+          setSessionReady(true);
+          return;
+        } catch {
+          if (!mounted) return;
+          setStatus('invalid');
+          return;
+        }
       }
-    });
 
-    // Also check immediately if there's already a valid session from the hash
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setSessionReady(true);
-    });
+      // 2. Listen for PASSWORD_RECOVERY event (implicit grant / hash flow)
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+        if (!mounted) return;
+        if (event === 'PASSWORD_RECOVERY') {
+          setSessionReady(true);
+        } else if (event === 'SIGNED_IN') {
+          setSessionReady(true);
+        }
+      });
 
-    // If no auth event fires within 3 seconds, the link may be invalid/expired
-    const timer = setTimeout(() => {
-      setStatus((prev) => prev === 'idle' && !sessionReady ? 'invalid' : prev);
-    }, 3000);
+      // 3. Check if already signed in
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!mounted) return;
+      if (session) {
+        setSessionReady(true);
+        return;
+      }
 
+      // 4. Fallback timeout — if nothing fires in 8s, the link is invalid
+      const timer = setTimeout(() => {
+        if (!mounted) return;
+        setStatus((prev) => (prev === 'idle' ? 'invalid' : prev));
+      }, 8000);
+
+      return () => {
+        subscription.unsubscribe();
+        clearTimeout(timer);
+      };
+    }
+
+    const cleanup = initSession();
     return () => {
-      subscription.unsubscribe();
-      clearTimeout(timer);
+      mounted = false;
+      cleanup?.then?.((fn) => fn?.());
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
