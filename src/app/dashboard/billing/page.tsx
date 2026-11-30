@@ -97,7 +97,7 @@ export default function BillingPage() {
       const res = await fetch('/api/stripe/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan }),
+        body: JSON.stringify({ plan, couponId: plan === 'starter' ? 'GATE2-TEST-100' : undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
