@@ -20,6 +20,12 @@ const app = express();
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
+// Request logger
+app.use((req, res, next) => {
+  console.log(`[HTTP] ${req.method} ${req.path} host=${req.headers.host} ua=${req.headers['user-agent']?.substring(0,40)}`);
+  next();
+});
+
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get('/health', (req, res) => {
   res.json({ ok: true, service: 'forgepipeline-media-stream', ts: new Date().toISOString() });
@@ -28,12 +34,14 @@ app.get('/health', (req, res) => {
 // ── Shared TwiML builder ──────────────────────────────────────────────────────
 function buildTwiML(wsUrl, record = false) {
   const greeting = `Hi, this is Tara, an AI employee for Forge Pipeline. Just so you know, you're speaking with an artificial intelligence. I'm fully trained to help. How can I help you today?`;
-  const recordAttr = record ? ' track="both_tracks"' : '';
+  // Note: <Connect><Stream> only supports track="inbound_track" (default).
+  // "both_tracks" is ONLY valid with <Start><Stream> (error 31941 if used with <Connect>).
+  // Recording is handled via Twilio Recordings REST API in startTwilioRecording().
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Say voice="Polly.Joanna-Neural">${greeting}</Say>
   <Connect>
-    <Stream url="${wsUrl}"${recordAttr}>
+    <Stream url="${wsUrl}">
       <Parameter name="greeting" value="${encodeURIComponent(greeting)}"/>
       <Parameter name="record" value="${record ? 'true' : 'false'}"/>
     </Stream>
