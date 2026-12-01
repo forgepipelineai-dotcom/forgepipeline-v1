@@ -7,19 +7,22 @@ const { createClient, LiveTranscriptionEvents } = require('@deepgram/sdk');
  * Returns an object with:
  *  - send(chunk)   — send a Buffer of mulaw/linear16 audio
  *  - close()       — cleanly close the session
- *  - on(event, fn) — subscribe to 'transcript', 'error', 'close'
  *
  * Deepgram Nova-3 streaming: $0.0048/min (pay-as-you-go, verified 2026-11-30)
+ *
+ * Fix 2026-12-01: added onUtteranceEnd callback (LiveTranscriptionEvents.UtteranceEnd)
+ * for 1200ms final-fallback trigger when speechFinal never fires.
  */
 class DeepgramClient {
-  constructor({ apiKey, onTranscript, onError, onClose } = {}) {
-    this._onTranscript = onTranscript || (() => {});
-    this._onError = onError || console.error;
-    this._onClose = onClose || (() => {});
-    this._apiKey = apiKey || process.env.DEEPGRAM_API_KEY;
-    this._connection = null;
-    this._ready = false;
-    this._queue = []; // buffer chunks until connection is live
+  constructor({ apiKey, onTranscript, onUtteranceEnd, onError, onClose } = {}) {
+    this._onTranscript    = onTranscript    || (() => {});
+    this._onUtteranceEnd  = onUtteranceEnd  || (() => {});
+    this._onError         = onError         || console.error;
+    this._onClose         = onClose         || (() => {});
+    this._apiKey          = apiKey          || process.env.DEEPGRAM_API_KEY;
+    this._connection      = null;
+    this._ready           = false;
+    this._queue           = []; // buffer chunks until connection is live
   }
 
   async connect() {
@@ -33,7 +36,7 @@ class DeepgramClient {
       punctuate: true,
       interim_results: true,
       endpointing: 400,       // ms of silence to trigger utterance end
-      utterance_end_ms: 1200, // end utterance after 1.2s of no speech
+      utterance_end_ms: 1200, // final safety fallback: 1.2s total silence
       smart_format: true,
     });
 
@@ -52,11 +55,19 @@ class DeepgramClient {
       if (!text) return;
       this._onTranscript({
         text,
-        isFinal: data.is_final,
+        isFinal:     data.is_final,
         speechFinal: data.speech_final, // true = end of utterance
-        confidence: alt.confidence,
+        confidence:  alt.confidence,
       });
     });
+
+    // UtteranceEnd fires when utterance_end_ms of silence is detected.
+    // This is the final safety net for callers who stop mid-sentence and don't resume.
+    if (this._connection.on && LiveTranscriptionEvents.UtteranceEnd) {
+      this._connection.on(LiveTranscriptionEvents.UtteranceEnd, (data) => {
+        this._onUtteranceEnd(data);
+      });
+    }
 
     this._connection.on(LiveTranscriptionEvents.Error, (err) => {
       this._onError(err);

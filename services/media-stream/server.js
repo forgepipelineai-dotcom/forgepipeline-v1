@@ -7,11 +7,11 @@ const express = require('express');
 const { WebSocketServer } = require('ws');
 const http = require('http');
 
-const { DeepgramClient } = require('./lib/deepgram-client');
-const { streamReply } = require('./lib/openai-client');
-const { streamTTS, generateGreeting } = require('./lib/elevenlabs-client');
-const { buildSystemPrompt } = require('./lib/prompt');
-const { Session } = require('./lib/session');
+const { DeepgramClient }         = require('./lib/deepgram-client');
+const { streamReply }            = require('./lib/openai-client');
+const { ElevenLabsSession, generateGreeting } = require('./lib/elevenlabs-client');
+const { buildSystemPrompt }      = require('./lib/prompt');
+const { Session }                = require('./lib/session');
 
 const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_AUTH_TOKEN   = process.env.TWILIO_AUTH_TOKEN;
@@ -53,11 +53,7 @@ async function preloadGreeting() {
 const twimlCalledAt = new Map();
 
 // ── Shared TwiML builder ──────────────────────────────────────────────────────
-function buildTwiML(wsUrl, record = false, callSid = null) {
-  // Note: <Connect><Stream> only supports track="inbound_track" (default).
-  // "both_tracks" is ONLY valid with <Start><Stream> (error 31941 if used with <Connect>).
-  // Recording is handled via Twilio Recordings REST API in startTwilioRecording().
-  // No <Say> here — greeting is streamed as ElevenLabs audio on WS connect.
+function buildTwiML(wsUrl, record = false) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Connect>
@@ -68,22 +64,22 @@ function buildTwiML(wsUrl, record = false, callSid = null) {
 </Response>`;
 }
 
-// ── Production TwiML (no recording — do NOT point 470-934-3444 here without Trevor's OK) ──
+// ── Production TwiML ──────────────────────────────────────────────────────────
 app.post('/twiml', (req, res) => {
   const wsUrl = process.env.WS_URL || `wss://${req.headers.host}/stream`;
   const callSid = req.body?.CallSid;
   if (callSid) twimlCalledAt.set(callSid, Date.now());
   res.set('Content-Type', 'text/xml');
-  res.send(buildTwiML(wsUrl, false, callSid));
+  res.send(buildTwiML(wsUrl, false));
 });
 
-// ── Test TwiML (recording ENABLED — for test number +14709703015 only) ───────
+// ── Test TwiML (recording ENABLED — for test number +14709703015 only) ────────
 app.post('/twiml-test', (req, res) => {
   const wsUrl = process.env.WS_URL || `wss://${req.headers.host}/stream`;
   const callSid = req.body?.CallSid;
   if (callSid) twimlCalledAt.set(callSid, Date.now());
   res.set('Content-Type', 'text/xml');
-  res.send(buildTwiML(wsUrl, true, callSid));
+  res.send(buildTwiML(wsUrl, true));
 });
 
 // ── Twilio recording callback ─────────────────────────────────────────────────
@@ -98,16 +94,24 @@ const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/stream' });
 
 wss.on('connection', (ws) => {
-  let session = null;
-  let dg = null;
-  let streamSid = null;
-  let isSpeaking = false;
+  let session     = null;
+  let dg          = null;
+  let elSession   = null;   // Fix 2: warm ElevenLabs WS per session
+  let streamSid   = null;
+  let isSpeaking  = false;
   let partialTranscript = '';
-  let processingTurn = false;
-  let shouldRecord = false;
+  let processingTurn    = false;
+  let shouldRecord      = false;
+
+  // ── Fix 4: Resume-check gate state ─────────────────────────────────────────
+  // When speechFinal fires, we wait 400ms to see if the caller continues.
+  // If new speech arrives within 400ms → cancel the timer (caller resumed mid-thought).
+  // If the timer fires → caller is truly done → trigger LLM.
+  // This prevents Tara from jumping on natural "um…" pauses (< 400ms).
+  let pendingUtterance  = null;   // text waiting in resume-check window
+  let resumeCheckTimer  = null;   // setTimeout handle
 
   // ── Latency tracking ────────────────────────────────────────────────────────
-  // Tracks timestamps for each turn. Key metric: speech_end → first_audio_to_twilio
   const latency = { turns: [] };
   let turnClock = null;
 
@@ -125,7 +129,6 @@ wss.on('connection', (ws) => {
     const totalMs = Date.now() - turnClock.start;
     const entry = { ...turnClock, totalMs };
     latency.turns.push(entry);
-    // Print a machine-parseable latency line for log extraction
     const marksStr = entry.marks.map(m => `${m.event}:${m.ms}ms`).join(' ');
     console.log(`[LATENCY] turn=${latency.turns.length} label="${entry.label}" total=${totalMs}ms marks=[${marksStr}]`);
     turnClock = null;
@@ -155,8 +158,10 @@ wss.on('connection', (ws) => {
       let d = '';
       res.on('data', c => d += c);
       res.on('end', () => {
-        const r = JSON.parse(d);
-        console.log(`[RECORDING] Started: SID=${r.sid} CallSid=${callSid}`);
+        try {
+          const r = JSON.parse(d);
+          console.log(`[RECORDING] Started: SID=${r.sid} CallSid=${callSid}`);
+        } catch {}
       });
     });
     req.on('error', e => console.error('[RECORDING] Start error:', e.message));
@@ -199,9 +204,11 @@ wss.on('connection', (ws) => {
     session.addUserTurn(text);
     session.state = 'thinking';
 
+    // Fix 3: gpt-4o-mini is already the model in openai-client.js.
+    // Turn counter tracks depth for future model routing if needed.
     const systemPrompt = buildSystemPrompt({ orgName: session.orgName, agentName: session.agentName });
 
-    let replyText = '';
+    let replyText   = '';
     let tokenBuffer = '';
     let llmFirstToken = false;
 
@@ -220,17 +227,21 @@ wss.on('connection', (ws) => {
       session.state = 'speaking';
       markLatency('tts_send_start');
 
-      session._cancelTTS = streamTTS({
-        text: chunk,
-        latencyLog: (evt) => markLatency(evt),
-        onChunk: (audioChunk) => {
-          if (session.isActive()) sendAudio(audioChunk);
-        },
-        onDone: () => { sendMark('tts-done'); },
-        onError: (err) => {
-          console.error(`[${session?.callSid}] TTS error:`, err.message);
-        },
-      });
+      // Fix 2: use warm ElevenLabs session instead of fresh WS per turn
+      if (elSession) {
+        session._cancelTTS = elSession.streamTurn({
+          text: chunk,
+          latencyLog: (evt) => markLatency(evt),
+          onChunk: (audioChunk) => {
+            if (session.isActive()) sendAudio(audioChunk);
+          },
+          onDone: () => { sendMark('tts-done'); },
+          onError: (err) => {
+            console.error(`[${session?.callSid}] TTS error (session):`, err.message);
+            // Session WS may have closed; it will auto-reconnect next turn
+          },
+        });
+      }
     }
 
     session._cancelLLM = await streamReply({
@@ -241,7 +252,7 @@ wss.on('connection', (ws) => {
           llmFirstToken = true;
           markLatency('llm_first_token');
         }
-        replyText += delta;
+        replyText   += delta;
         tokenBuffer += delta;
         flushTokenBuffer();
       },
@@ -255,12 +266,15 @@ wss.on('connection', (ws) => {
       onError: (err) => {
         console.error(`[${session?.callSid}] LLM error:`, err.message);
         const fallback = "I didn't catch that — could you say it again?";
-        session._cancelTTS = streamTTS({
-          text: fallback,
-          onChunk: sendAudio,
-          onDone: () => {},
-          onError: () => {},
-        });
+        // Fallback TTS — use warm session if available
+        if (elSession) {
+          elSession.streamTurn({
+            text: fallback,
+            onChunk: sendAudio,
+            onDone: () => {},
+            onError: () => {},
+          });
+        }
         session.addAssistantTurn(fallback);
         session.state = 'listening';
         processingTurn = false;
@@ -280,7 +294,7 @@ wss.on('connection', (ws) => {
       case 'start': {
         const wsStartAt = Date.now();
         streamSid = msg.streamSid;
-        const meta = msg.start?.customParameters || {};
+        const meta   = msg.start?.customParameters || {};
         shouldRecord = meta.record === 'true';
         const callSid = msg.start?.callSid || streamSid;
 
@@ -304,46 +318,114 @@ wss.on('connection', (ws) => {
         // Start Twilio recording if test mode
         if (shouldRecord) startTwilioRecording(session.callSid);
 
+        // ── Fix 2: Create and open ElevenLabs session (warm WS) ──────────────
+        // Open concurrently while greeting streams to eliminate per-turn WS handshake.
+        elSession = new ElevenLabsSession();
+        elSession.open().then(() => {
+          console.log(`[${callSid}] ElevenLabs session warm (WS open)`);
+        }).catch(err => {
+          console.warn(`[${callSid}] ElevenLabs warm-open failed: ${err.message} (will retry on first turn)`);
+        });
+
         // ── Greeting flag: block Deepgram transcripts until greeting is done ──
         let greetingPlayed = false;
-        const greetingDoneAt = wsStartAt; // updated below
+
+        // ── Fix 4: Resume-check gate ───────────────────────────────────────────
+        function cancelResumeCheck() {
+          if (resumeCheckTimer) {
+            clearTimeout(resumeCheckTimer);
+            resumeCheckTimer = null;
+            pendingUtterance  = null;
+          }
+        }
+
+        function firePendingUtterance() {
+          resumeCheckTimer = null;
+          if (pendingUtterance) {
+            const u = pendingUtterance;
+            pendingUtterance = null;
+            handleUtterance(u);
+          }
+        }
 
         dg = new DeepgramClient({
           onTranscript: ({ text, isFinal, speechFinal, confidence }) => {
             if (!session?.isActive()) return;
-            // Don't process caller speech during greeting playback
+            // Block transcript processing until greeting is done
             if (!greetingPlayed) return;
+
+            // Any new speech → cancel pending resume-check timer
+            // (caller resumed talking, they're not done yet)
+            if (text && resumeCheckTimer) {
+              clearTimeout(resumeCheckTimer);
+              resumeCheckTimer = null;
+              pendingUtterance = null;
+              console.log(`[${callSid}] Resume-check cancelled: caller resumed`);
+            }
+
+            // Barge-in: if Tara is speaking and caller speaks → interrupt
             if (isSpeaking && text) {
               session.interrupt();
-              isSpeaking = false;
+              isSpeaking    = false;
               processingTurn = false;
               partialTranscript = '';
             }
+
             partialTranscript = text;
+
             if (speechFinal && text && text.trim().length > 1) {
               const utterance = partialTranscript.trim();
               partialTranscript = '';
-              handleUtterance(utterance);
+              // Start 400ms resume-check gate
+              pendingUtterance = utterance;
+              resumeCheckTimer = setTimeout(firePendingUtterance, 400);
+              console.log(`[${callSid}] Resume-check start: "${utterance.substring(0, 60)}"`);
             }
           },
+
+          // ── Fix 4: UtteranceEnd fallback (1200ms total silence) ───────────
+          onUtteranceEnd: () => {
+            if (!session?.isActive() || !greetingPlayed) return;
+            if (processingTurn) return; // already running a turn
+
+            if (pendingUtterance) {
+              // Confirm pending utterance immediately
+              cancelResumeCheck();
+              const u = pendingUtterance;
+              pendingUtterance = null;
+              console.log(`[${callSid}] UtteranceEnd: confirming pending "${u.substring(0, 60)}"`);
+              handleUtterance(u);
+            } else if (partialTranscript.trim().length > 1) {
+              // No pending utterance but we have transcript — trigger
+              const u = partialTranscript.trim();
+              partialTranscript = '';
+              console.log(`[${callSid}] UtteranceEnd: triggering orphan "${u.substring(0, 60)}"`);
+              handleUtterance(u);
+            }
+          },
+
           onError: (err) => console.error(`[${session?.callSid}] Deepgram error:`, err),
           onClose: () => console.log(`[${session?.callSid}] Deepgram closed`),
         });
-        await dg.connect();
+
+        // ── Fix 1: Start Deepgram connect concurrently — don't block greeting ─
+        // The greeting is streamed FIRST, then we await Deepgram ready.
+        // greetingPlayed flag prevents transcript processing during greeting.
+        const dgConnectPromise = dg.connect();
 
         // ── Stream pre-generated greeting immediately ──────────────────────────
         if (greetingBuffer) {
+          const capturedBuffer = greetingBuffer; // capture before async operations
           const CHUNK_SIZE = 160;
           let offset = 0;
           const firstChunkSentAt = Date.now();
           console.log(`[TIMING] first_greeting_audio_sent=${firstChunkSentAt - wsStartAt}ms callSid=${callSid}`);
           console.log(`[TIMING] BEFORE_6s_SILENCE_FIXED twiml_to_first_audio=${twimlFetchAt ? firstChunkSentAt - twimlFetchAt : 'unknown'}ms callSid=${callSid}`);
 
-          while (offset < greetingBuffer.length) {
-            const end = Math.min(offset + CHUNK_SIZE, greetingBuffer.length);
-            let chunk = greetingBuffer.subarray(offset, end);
+          while (offset < capturedBuffer.length) {
+            const end = Math.min(offset + CHUNK_SIZE, capturedBuffer.length);
+            let chunk = capturedBuffer.subarray(offset, end);
             if (chunk.length < CHUNK_SIZE) {
-              // Pad to 160 bytes with μ-law silence
               const padded = Buffer.alloc(CHUNK_SIZE, 0x7f);
               chunk.copy(padded, 0);
               chunk = padded;
@@ -354,9 +436,10 @@ wss.on('connection', (ws) => {
           sendMark('greeting-done');
           isSpeaking = true;
           session.state = 'speaking';
+
+          // Fix 1: fire-and-forget reload of greeting buffer for next call
+          preloadGreeting().catch(err => console.warn('[GREETING] Reload error:', err.message));
         } else {
-          // Fallback: greeting was not pre-generated — log and proceed
-          // (Caller will hear silence until they speak, same as before)
           console.warn(`[GREETING] greetingBuffer null — no greeting audio streamed for ${callSid}`);
           greetingPlayed = true; // allow transcripts immediately
         }
@@ -365,15 +448,21 @@ wss.on('connection', (ws) => {
         setTimeout(() => {
           if (!greetingPlayed) {
             greetingPlayed = true;
-            console.log(`[GREETING] Fallback: enabling transcripts after 5s timeout for ${callSid}`);
+            console.log(`[GREETING] Fallback: enabling transcripts after 5s for ${callSid}`);
           }
         }, 5000);
 
-        // ── Listen for greeting-done mark to enable transcripts ───────────────
-        const _origMarkHandler = ws.listeners('message');
-        // We'll handle the mark in the existing 'mark' case below via greetingPlayed
-        // Store greetingPlayed setter in a closure accessible to mark handler
+        // Store greetingPlayed setter for the mark handler
         ws._greetingPlayed = () => { greetingPlayed = true; };
+
+        // Fix 1: await Deepgram connect AFTER streaming greeting (usually already done)
+        try {
+          await dgConnectPromise;
+          console.log(`[${callSid}] Deepgram connected`);
+        } catch (err) {
+          console.error(`[${callSid}] Deepgram connect error:`, err.message);
+        }
+
         break;
       }
 
@@ -388,7 +477,6 @@ wss.on('connection', (ws) => {
         if (msg.mark?.name === 'greeting-done') {
           isSpeaking = false;
           if (session) session.state = 'listening';
-          // Unlock Deepgram transcript processing
           if (ws._greetingPlayed) { ws._greetingPlayed(); ws._greetingPlayed = null; }
           console.log(`[GREETING] Mark received — transcripts enabled for ${session?.callSid}`);
         } else if (msg.mark?.name === 'tts-done') {
@@ -413,16 +501,22 @@ wss.on('connection', (ws) => {
   });
 
   function cleanup(reason) {
-    // Print final latency summary for all turns
+    // Cancel any pending resume-check
+    if (resumeCheckTimer) { clearTimeout(resumeCheckTimer); resumeCheckTimer = null; }
+
+    // Print final latency summary
     if (latency.turns.length > 0) {
       const totals = latency.turns.map(t => t.totalMs);
-      const median = totals.slice().sort((a,b)=>a-b)[Math.floor(totals.length/2)];
-      const worst = Math.max(...totals);
+      const sorted = totals.slice().sort((a, b) => a - b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      const worst  = Math.max(...totals);
       console.log(`[LATENCY_SUMMARY] callSid=${session?.callSid} turns=${totals.length} median=${median}ms worst=${worst}ms all=[${totals.join(',')}]`);
     }
+
     console.log(`[${session?.callSid || 'unknown'}] Cleanup: ${reason} (${session?.durationSeconds() || 0}s, ${session?.turns || 0} turns)`);
-    if (session) { session.state = 'done'; session.interrupt(); }
-    if (dg) { dg.close(); dg = null; }
+    if (session)   { session.state = 'done'; session.interrupt(); }
+    if (dg)        { dg.close(); dg = null; }
+    if (elSession) { elSession.close(); elSession = null; }  // Fix 2: close warm WS
   }
 });
 
@@ -433,6 +527,5 @@ server.listen(PORT, () => {
   console.log(`TwiML endpoint: POST /twiml`);
   console.log(`TwiML test:     POST /twiml-test (recording enabled)`);
   console.log(`WebSocket:      wss://<host>/stream`);
-  // Pre-generate greeting audio asynchronously after server starts
   preloadGreeting();
 });
