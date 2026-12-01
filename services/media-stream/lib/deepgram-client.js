@@ -90,6 +90,17 @@ class DeepgramClient {
     }
   }
 
+  /**
+   * Send a keepAlive message to prevent Deepgram from closing the connection
+   * during periods of inactivity (e.g. while greeting is playing).
+   * Deepgram closes idle connections after ~10 seconds with no audio.
+   */
+  keepAlive() {
+    if (this._connection && this._ready) {
+      try { this._connection.keepAlive(); } catch {}
+    }
+  }
+
   close() {
     if (this._connection) {
       try { this._connection.finish(); } catch {}
