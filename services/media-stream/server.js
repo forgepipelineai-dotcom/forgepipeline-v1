@@ -238,7 +238,17 @@ wss.on('connection', (ws) => {
           onDone: () => { sendMark('tts-done'); },
           onError: (err) => {
             console.error(`[${session?.callSid}] TTS error (session):`, err.message);
-            // Session WS may have closed; it will auto-reconnect next turn
+            // EL WS may have closed mid-turn. Auto-reconnects on next streamTurn call.
+            // Send a brief fallback if no audio has been sent yet this turn
+            if (!firstAudioSent && session?.isActive()) {
+              const { streamTTS } = require('./lib/elevenlabs-client');
+              streamTTS({
+                text: chunk,
+                onChunk: (audioChunk) => { if (session.isActive()) sendAudio(audioChunk); },
+                onDone: () => { sendMark('tts-done'); },
+                onError: (e2) => console.error(`[${session?.callSid}] TTS fallback error:`, e2.message),
+              });
+            }
           },
         });
       }
@@ -452,21 +462,20 @@ wss.on('connection', (ws) => {
           }
         }, 5000);
 
-        // Deepgram keepalive during greeting: prevent 10s idle timeout
-        // Send keepAlive every 5s until greetingPlayed (caller audio will then flow)
+        // Deepgram keepalive — prevent 10s idle timeout throughout the call.
+        // Deepgram closes connections after ~10s with no audio sent.
+        // Between-turn gaps (Tara speaking + sprint synthesizing next turn) can exceed 10s.
+        // Send keepAlive every 7s continuously. Cleared in cleanup().
         const dgKeepAliveInterval = setInterval(() => {
-          if (greetingPlayed || !dg) {
-            clearInterval(dgKeepAliveInterval);
-            return;
-          }
+          if (!dg) { clearInterval(dgKeepAliveInterval); return; }
           dg.keepAlive();
-        }, 5000);
+        }, 7000);
+
+        // Store keepalive ref for cleanup
+        ws._dgKeepAliveInterval = dgKeepAliveInterval;
 
         // Store greetingPlayed setter for the mark handler
-        ws._greetingPlayed = () => {
-          greetingPlayed = true;
-          clearInterval(dgKeepAliveInterval);
-        };
+        ws._greetingPlayed = () => { greetingPlayed = true; };
 
         // Fix 1: await Deepgram connect AFTER streaming greeting (usually already done)
         try {
@@ -516,6 +525,8 @@ wss.on('connection', (ws) => {
   function cleanup(reason) {
     // Cancel any pending resume-check
     if (resumeCheckTimer) { clearTimeout(resumeCheckTimer); resumeCheckTimer = null; }
+    // Cancel Deepgram keepalive
+    if (ws._dgKeepAliveInterval) { clearInterval(ws._dgKeepAliveInterval); ws._dgKeepAliveInterval = null; }
 
     // Print final latency summary
     if (latency.turns.length > 0) {
