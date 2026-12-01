@@ -452,8 +452,21 @@ wss.on('connection', (ws) => {
           }
         }, 5000);
 
+        // Deepgram keepalive during greeting: prevent 10s idle timeout
+        // Send keepAlive every 5s until greetingPlayed (caller audio will then flow)
+        const dgKeepAliveInterval = setInterval(() => {
+          if (greetingPlayed || !dg) {
+            clearInterval(dgKeepAliveInterval);
+            return;
+          }
+          dg.keepAlive();
+        }, 5000);
+
         // Store greetingPlayed setter for the mark handler
-        ws._greetingPlayed = () => { greetingPlayed = true; };
+        ws._greetingPlayed = () => {
+          greetingPlayed = true;
+          clearInterval(dgKeepAliveInterval);
+        };
 
         // Fix 1: await Deepgram connect AFTER streaming greeting (usually already done)
         try {
