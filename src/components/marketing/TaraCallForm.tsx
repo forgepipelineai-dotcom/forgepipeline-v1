@@ -1,4 +1,8 @@
-'use client';
+// DISABLED — Outbound AI call form is locked until:
+//   1. Voice line passes Trevor's owner call
+//   2. Trevor explicitly approves public-facing call trigger
+// Do NOT re-enable without written approval. See FEHP-20261201-01.
+// 'use client';
 
 import { FormEvent, useState } from 'react';
 
@@ -10,7 +14,7 @@ const MUTED = '#94A3B8';
 
 type Status = 'idle' | 'loading' | 'sent' | 'error';
 
-export function TaraCallForm() {
+export function TaraCallForm_DISABLED_DO_NOT_USE() {
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [status, setStatus] = useState<Status>('idle');
