@@ -13,8 +13,16 @@ const { ElevenLabsSession, generateGreeting } = require('./lib/elevenlabs-client
 const { buildSystemPrompt }      = require('./lib/prompt');
 const { Session }                = require('./lib/session');
 
-const TWILIO_ACCOUNT_SID = process.env.TWILIO_ACCOUNT_SID;
-const TWILIO_AUTH_TOKEN   = process.env.TWILIO_AUTH_TOKEN;
+const TWILIO_ACCOUNT_SID   = process.env.TWILIO_ACCOUNT_SID;
+const TWILIO_AUTH_TOKEN    = process.env.TWILIO_AUTH_TOKEN;
+const TELEGRAM_BOT_TOKEN   = process.env.TELEGRAM_BOT_TOKEN || '8473817355:AAElFCElCy9DoAwj5xHQuiitEh2VQzPb6yg';
+const TELEGRAM_CHAT_ID     = '5995590724';
+const HOOK_SECRET          = 'forgepipeline-hook-2026';
+const TWILIO_FROM_NUMBER   = '+14709703015';
+const CAL_BOOKING_URL      = 'https://cal.com/forgepipelineai-dexwh1/30min';
+const CAL_API_KEY          = process.env.CAL_API_KEY || 'cal_live_ecaf789f1bb925fda338309e70ab9c7a';
+const CAL_EVENT_TYPE_ID    = 8138799;
+const CAL_API_VERSION      = '2024-06-14';
 
 const app = express();
 app.use(express.urlencoded({ extended: false }));
@@ -24,6 +32,350 @@ app.use(express.json());
 app.use((req, res, next) => {
   console.log(`[HTTP] ${req.method} ${req.path} host=${req.headers.host} ua=${req.headers['user-agent']?.substring(0,40)}`);
   next();
+});
+
+// ── Helper: send Telegram message ───────────────────────────────────────────
+function sendTelegram(text) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text });
+    const options = {
+      hostname: 'api.telegram.org',
+      path: `/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try { resolve(JSON.parse(d)); } catch { resolve({ ok: false, raw: d }); }
+      });
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+// ── Helper: send Twilio SMS ───────────────────────────────────────────────────
+function sendSMS(to, body) {
+  return new Promise((resolve, reject) => {
+    const params = new URLSearchParams({
+      To: to,
+      From: TWILIO_FROM_NUMBER,
+      Body: body,
+    }).toString();
+    const options = {
+      hostname: 'api.twilio.com',
+      path: `/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}/Messages.json`,
+      method: 'POST',
+      headers: {
+        'Authorization': 'Basic ' + Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString('base64'),
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(params),
+      },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try { resolve(JSON.parse(d)); } catch { resolve({ status: 'unknown', raw: d }); }
+      });
+    });
+    req.on('error', reject);
+    req.write(params);
+    req.end();
+  });
+}
+
+// ── Helper: ElevenLabs outbound call ─────────────────────────────────────────
+function placeElevenLabsCall(agentId, toNumber, dynamicVars) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify({
+      agent_id: agentId,
+      agent_phone_number_id: 'phnum_2601m8srkec9epkr6cv84dfgkf1v',
+      to_number: toNumber,
+      conversation_initiation_client_data: { dynamic_variables: dynamicVars },
+    });
+    const options = {
+      hostname: 'api.elevenlabs.io',
+      path: '/v1/convai/twilio/outbound-call',
+      method: 'POST',
+      headers: {
+        'xi-api-key': process.env.ELEVENLABS_API_KEY || 'sk_f82e01656a51c167397924b84c2427fd20f71718bd52b53b',
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+      },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try { resolve(JSON.parse(d)); } catch { resolve({ raw: d }); }
+      });
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+// ── Hook auth middleware ──────────────────────────────────────────────────────
+function requireHookAuth(req, res, next) {
+  const auth = req.headers['authorization'];
+  if (auth !== `Bearer ${HOOK_SECRET}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  next();
+}
+
+// ── Cal.com helpers ──────────────────────────────────────────────────────────
+
+/** Parse a natural-language preferred_time into a {windowStart, windowEnd} in UTC. */
+function parsePreferredTime(preferred) {
+  const p = (preferred || '').toLowerCase();
+  const now = new Date();
+  const nyOffset = -5; // ET (UTC-5 in Dec)
+  const toNY = (d) => new Date(d.getTime() + nyOffset * 3600000);
+  const fromNY = (d) => new Date(d.getTime() - nyOffset * 3600000);
+
+  // Start from today in ET
+  let base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  const days = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  const matchDay = days.findIndex(d => p.includes(d));
+
+  if (p.includes('tomorrow')) {
+    base = new Date(base.getTime() + 86400000);
+  } else if (matchDay !== -1) {
+    const todayDay = new Date().getDay();
+    let diff = matchDay - todayDay;
+    if (diff <= 0) diff += 7;
+    base = new Date(base.getTime() + diff * 86400000);
+  } else if (p.includes('next week')) {
+    base = new Date(base.getTime() + 7 * 86400000);
+  } else if (p.includes('today') || p.includes('this afternoon') || p.includes('this morning')) {
+    // keep base = today
+  } else {
+    // default to tomorrow
+    base = new Date(base.getTime() + 86400000);
+  }
+
+  let startHour = 9, endHour = 17;
+  if (p.includes('morning')) { startHour = 8; endHour = 12; }
+  else if (p.includes('afternoon')) { startHour = 12; endHour = 17; }
+  else if (p.includes('evening') || p.includes('night')) { startHour = 16; endHour = 19; }
+
+  const windowStart = new Date(Date.UTC(
+    base.getFullYear(), base.getMonth(), base.getDate(),
+    startHour - nyOffset, 0, 0
+  ));
+  const windowEnd = new Date(Date.UTC(
+    base.getFullYear(), base.getMonth(), base.getDate(),
+    endHour - nyOffset, 0, 0
+  ));
+
+  return { windowStart, windowEnd };
+}
+
+/** Find the first available Cal.com slot in a time window. Returns ISO string or null. */
+async function findCalSlot(windowStart, windowEnd) {
+  return new Promise((resolve) => {
+    const params = new URLSearchParams({
+      startTime: windowStart.toISOString(),
+      endTime: windowEnd.toISOString(),
+      eventTypeId: String(CAL_EVENT_TYPE_ID),
+    });
+    const options = {
+      hostname: 'api.cal.com',
+      path: `/v2/slots/available?${params}`,
+      method: 'GET',
+      headers: {
+        'cal-api-version': CAL_API_VERSION,
+        'Authorization': `Bearer ${CAL_API_KEY}`,
+      },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try {
+          const json = JSON.parse(d);
+          // Response: { data: { slots: { "YYYY-MM-DD": [{time:"..."},...] } } }
+          const slots = json?.data?.slots || {};
+          const allSlots = Object.values(slots).flat().map(s => s.time).filter(Boolean).sort();
+          resolve(allSlots[0] || null);
+        } catch { resolve(null); }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.end();
+  });
+}
+
+/** Create a Cal.com booking. Returns the booking object or null. */
+async function createCalBooking(slotIso, attendeeName, attendeePhone) {
+  return new Promise((resolve) => {
+    const body = JSON.stringify({
+      eventTypeId: CAL_EVENT_TYPE_ID,
+      start: slotIso,
+      attendee: {
+        name: attendeeName,
+        email: `${attendeePhone.replace(/\D/g,'')}@sms.forgepipelineai.com`,
+        phoneNumber: attendeePhone,
+        timeZone: 'America/New_York',
+        language: 'en',
+      },
+    });
+    const options = {
+      hostname: 'api.cal.com',
+      path: '/v2/bookings',
+      method: 'POST',
+      headers: {
+        'cal-api-version': CAL_API_VERSION,
+        'Authorization': `Bearer ${CAL_API_KEY}`,
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(body),
+      },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try { resolve(JSON.parse(d)); } catch { resolve(null); }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.write(body);
+    req.end();
+  });
+}
+
+// ── POST /hook/book-callback ──────────────────────────────────────────────────
+app.post('/hook/book-callback', requireHookAuth, async (req, res) => {
+  const { name, phone, company, trade, preferred_time } = req.body;
+  console.log(`[HOOK] book-callback name=${name} phone=${phone} company=${company} trade=${trade} time=${preferred_time}`);
+
+  const results = {};
+
+  // ── 1. Find available Cal.com slot and create real booking ──
+  let bookedSlot = null;
+  let calBookingId = null;
+  let calBookingUid = null;
+  try {
+    const { windowStart, windowEnd } = parsePreferredTime(preferred_time);
+    console.log(`[HOOK] Cal.com slot search: ${windowStart.toISOString()} → ${windowEnd.toISOString()}`);
+
+    let slot = await findCalSlot(windowStart, windowEnd);
+
+    // If no slot in preferred window, try full next business day
+    if (!slot) {
+      const fallbackStart = new Date(windowStart.getTime());
+      fallbackStart.setUTCHours(13, 0, 0); // 9am ET
+      const fallbackEnd = new Date(windowStart.getTime());
+      fallbackEnd.setUTCHours(22, 0, 0); // 5pm ET
+      slot = await findCalSlot(fallbackStart, fallbackEnd);
+    }
+    // Try next 3 days if still nothing
+    if (!slot) {
+      for (let i = 1; i <= 3 && !slot; i++) {
+        const d = new Date(windowStart.getTime() + i * 86400000);
+        d.setUTCHours(13, 0, 0);
+        const de = new Date(d.getTime() + 8 * 3600000);
+        slot = await findCalSlot(d, de);
+      }
+    }
+
+    if (slot) {
+      console.log(`[HOOK] Found Cal.com slot: ${slot}`);
+      const booking = await createCalBooking(slot, name, phone);
+      if (booking?.data?.id || booking?.data?.uid) {
+        calBookingId = booking?.data?.id;
+        calBookingUid = booking?.data?.uid;
+        bookedSlot = slot;
+        console.log(`[HOOK] Cal.com booked: id=${calBookingId} uid=${calBookingUid} slot=${bookedSlot}`);
+        results.cal = { id: calBookingId, uid: calBookingUid, slot: bookedSlot };
+      } else {
+        console.error('[HOOK] Cal.com booking response unexpected:', JSON.stringify(booking)?.slice(0,300));
+        results.cal = { error: 'booking_response_unexpected', raw: JSON.stringify(booking)?.slice(0,200) };
+      }
+    } else {
+      console.warn('[HOOK] No Cal.com slot found in window');
+      results.cal = { error: 'no_slot_found' };
+    }
+  } catch (err) {
+    console.error('[HOOK] Cal.com error:', err.message);
+    results.cal = { error: err.message };
+  }
+
+  // Format slot for human-readable confirmation
+  let slotDisplay = preferred_time;
+  if (bookedSlot) {
+    try {
+      slotDisplay = new Date(bookedSlot).toLocaleString('en-US', {
+        timeZone: 'America/New_York',
+        weekday: 'long', month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit', hour12: true,
+      });
+    } catch {}
+  }
+
+  // ── 2. Send SMS ──
+  try {
+    const bookingNote = bookedSlot
+      ? `Your strategy call with Trevor is booked for ${slotDisplay} ET.`
+      : `Preferred time noted: ${preferred_time}. Book your exact slot:`;
+    const smsBody = `Hi ${name}! ${bookingNote} ${CAL_BOOKING_URL} — Reply STOP to opt out.`;
+    const sms = await sendSMS(phone, smsBody);
+    results.sms = { sid: sms.sid, status: sms.status };
+    console.log(`[HOOK] SMS sent: ${sms.sid} status=${sms.status}`);
+  } catch (err) {
+    console.error('[HOOK] SMS error:', err.message);
+    results.sms = { error: err.message };
+  }
+
+  // ── 3. Send Telegram ──
+  try {
+    const calLine = bookedSlot
+      ? `Booked: ${slotDisplay} ET (Cal ID: ${calBookingId || calBookingUid})`
+      : `No slot booked — ${results.cal?.error || 'unknown'}. Send them: ${CAL_BOOKING_URL}`;
+    const tgMsg = `🔥 New ForgePipeline lead\nName: ${name}\nPhone: ${phone}\nCompany: ${company}\nTrade: ${trade}\nPreferred time: ${preferred_time}\n${calLine}`;
+    const tg = await sendTelegram(tgMsg);
+    results.telegram = { ok: tg.ok, message_id: tg.result?.message_id };
+    console.log(`[HOOK] Telegram sent: ok=${tg.ok} message_id=${tg.result?.message_id}`);
+  } catch (err) {
+    console.error('[HOOK] Telegram error:', err.message);
+    results.telegram = { error: err.message };
+  }
+
+  res.json({
+    success: true,
+    booking_url: CAL_BOOKING_URL,
+    cal_booking_id: calBookingId,
+    cal_booking_uid: calBookingUid,
+    booked_slot: bookedSlot,
+    slot_display: slotDisplay,
+    results,
+  });
+});
+
+// ── POST /hook/trigger-demo ───────────────────────────────────────────────────
+app.post('/hook/trigger-demo', requireHookAuth, async (req, res) => {
+  const { company_name, trade, phone } = req.body;
+  console.log(`[HOOK] trigger-demo company=${company_name} trade=${trade} phone=${phone}`);
+
+  try {
+    const result = await placeElevenLabsCall(
+      'agent_0501m8sw62pcezxt0s594p8e0jxg',
+      phone,
+      { company_name, trade }
+    );
+    console.log(`[HOOK] ElevenLabs call placed:`, JSON.stringify(result));
+    res.json({ success: true, conversation_id: result.callSid || result.conversation_id || result.call_sid || result.sid, raw: result });
+  } catch (err) {
+    console.error('[HOOK] trigger-demo error:', err.message);
+    res.status(500).json({ success: false, error: err.message });
+  }
 });
 
 // ── Health check ──────────────────────────────────────────────────────────────
