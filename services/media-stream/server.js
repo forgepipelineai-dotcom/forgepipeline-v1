@@ -214,18 +214,20 @@ async function findCalSlot(windowStart, windowEnd) {
 }
 
 /** Create a Cal.com booking. Returns the booking object or null. */
-async function createCalBooking(slotIso, attendeeName, attendeePhone) {
+async function createCalBooking(slotIso, attendeeName, attendeePhone, company, trade) {
   return new Promise((resolve) => {
+    // Cal.com v2 (2024-06-14) format: responses at top level, timeZone/language top-level
     const body = JSON.stringify({
       eventTypeId: CAL_EVENT_TYPE_ID,
       start: slotIso,
-      attendee: {
+      responses: {
         name: attendeeName,
-        email: `${attendeePhone.replace(/\D/g,'')}@sms.forgepipelineai.com`,
-        phoneNumber: attendeePhone,
-        timeZone: 'America/New_York',
-        language: 'en',
+        // booking+PHONE@forgepipelineai.com — domain has valid MX, keeps leads identifiable
+        email: `booking+${attendeePhone.replace(/\D/g,'')}@forgepipelineai.com`,
       },
+      timeZone: 'America/New_York',
+      language: 'en',
+      metadata: { company: company || '', trade: trade || '', phone: attendeePhone },
     });
     const options = {
       hostname: 'api.cal.com',
@@ -288,7 +290,7 @@ app.post('/hook/book-callback', requireHookAuth, async (req, res) => {
 
     if (slot) {
       console.log(`[HOOK] Found Cal.com slot: ${slot}`);
-      const booking = await createCalBooking(slot, name, phone);
+      const booking = await createCalBooking(slot, name, phone, company, trade);
       if (booking?.data?.id || booking?.data?.uid) {
         calBookingId = booking?.data?.id;
         calBookingUid = booking?.data?.uid;
