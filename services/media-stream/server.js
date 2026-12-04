@@ -464,6 +464,149 @@ app.post('/recording-status', (req, res) => {
   res.sendStatus(200);
 });
 
+// ── Shopify Admin API helper ─────────────────────────────────────────────────
+const SHOPIFY_STORE   = process.env.SHOPIFY_STORE   || 'mw1mdi-n1.myshopify.com';
+const SHOPIFY_TOKEN   = process.env.SHOPIFY_TOKEN   || '';   // Set via Railway env — from Kaz
+
+function shopifyRequest(path, method = 'GET', body = null) {
+  return new Promise((resolve, reject) => {
+    const bodyStr = body ? JSON.stringify(body) : null;
+    const options = {
+      hostname: SHOPIFY_STORE,
+      path,
+      method,
+      headers: {
+        'X-Shopify-Access-Token': SHOPIFY_TOKEN,
+        'Content-Type': 'application/json',
+        ...(bodyStr ? { 'Content-Length': Buffer.byteLength(bodyStr) } : {}),
+      },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => {
+        try { resolve({ status: res.statusCode, body: JSON.parse(d) }); }
+        catch { resolve({ status: res.statusCode, body: d }); }
+      });
+    });
+    req.on('error', reject);
+    if (bodyStr) req.write(bodyStr);
+    req.end();
+  });
+}
+
+// Normalise a phone number to E.164-ish digits for loose matching
+function digitsOnly(s) { return String(s || '').replace(/\D/g, ''); }
+
+// Find an order by number and verify identity (phone or email must match)
+async function fetchAndVerifyOrder(orderNumber, identifier) {
+  if (!SHOPIFY_TOKEN) return { error: 'shopify_not_configured' };
+  const name = encodeURIComponent('#' + String(orderNumber).replace(/^#/, ''));
+  const result = await shopifyRequest(`/admin/api/2024-01/orders.json?name=${name}&status=any&limit=5`);
+  if (result.status !== 200) return { error: 'shopify_api_error', status: result.status };
+  const orders = result.body.orders || [];
+  if (!orders.length) return { error: 'order_not_found' };
+  const idNorm = identifier.toLowerCase().trim();
+  const idDigits = digitsOnly(identifier);
+  const order = orders.find(o => {
+    const emailMatch = (o.email || '').toLowerCase() === idNorm;
+    const phoneMatch = idDigits.length >= 7 &&
+      (digitsOnly(o.phone || '').includes(idDigits) ||
+       digitsOnly(o.billing_address?.phone || '').includes(idDigits) ||
+       digitsOnly(o.shipping_address?.phone || '').includes(idDigits));
+    return emailMatch || phoneMatch;
+  });
+  if (!order) return { error: 'identity_mismatch' };
+  return { order };
+}
+
+// ── PCS tool: lookup_order ────────────────────────────────────────────────────
+app.post('/hook/pcs/lookup-order', requireHookAuth, async (req, res) => {
+  const { order_number, identifier } = req.body || {};
+  if (!order_number || !identifier) {
+    return res.json({ success: false, message: 'I need both the order number and the phone number or email address on the order to look that up.' });
+  }
+  console.log(`[PCS:lookup_order] order=${order_number} id=${identifier}`);
+  try {
+    if (!SHOPIFY_TOKEN) {
+      return res.json({ success: false, message: "I'm not able to look up orders right now. Please have the owner check back shortly." });
+    }
+    const result = await fetchAndVerifyOrder(order_number, identifier);
+    if (result.error === 'order_not_found') {
+      return res.json({ success: false, message: `I wasn't able to find an order with number ${order_number}. Please double-check the number and try again.` });
+    }
+    if (result.error === 'identity_mismatch') {
+      return res.json({ success: false, message: "The information you provided doesn't match what we have on file for that order. I'm not able to share order details without a match." });
+    }
+    if (result.error) {
+      return res.json({ success: false, message: "I had trouble reaching the order system. Please try again in a moment." });
+    }
+    const o = result.order;
+    const statusMap = { paid: 'paid', pending: 'pending', refunded: 'refunded', partially_refunded: 'partially refunded', voided: 'voided' };
+    const fulfillMap = { fulfilled: 'fulfilled and shipped', partial: 'partially fulfilled', unfulfilled: 'not yet fulfilled', restocked: 'restocked' };
+    const payStatus = statusMap[o.financial_status] || o.financial_status || 'unknown';
+    const fulfillStatus = fulfillMap[o.fulfillment_status] || o.fulfillment_status || 'not yet fulfilled';
+    // Extract tracking
+    const trackingLines = [];
+    (o.fulfillments || []).forEach(f => {
+      if (f.tracking_number) trackingLines.push(`${f.tracking_company || 'carrier'}: ${f.tracking_number}`);
+    });
+    const trackingText = trackingLines.length ? trackingLines.join(', ') : null;
+    let msg = `Order ${o.name} — payment is ${payStatus}, fulfillment is ${fulfillStatus}.`;
+    if (trackingText) msg += ` Tracking: ${trackingText}.`;
+    if (o.fulfillment_status === 'fulfilled' && !trackingText) msg += ' No tracking number is on file yet.';
+    if (!o.fulfillment_status || o.fulfillment_status === 'unfulfilled') msg += ' The order is in the queue and has not shipped yet.';
+    return res.json({ success: true, message: msg, order_name: o.name, payment_status: payStatus, fulfillment_status: fulfillStatus, tracking: trackingText });
+  } catch (err) {
+    console.error('[PCS:lookup_order] error:', err.message);
+    return res.json({ success: false, message: "I had trouble checking that order right now. Please try again in a moment." });
+  }
+});
+
+// ── PCS tool: request_change ──────────────────────────────────────────────────
+app.post('/hook/pcs/request-change', requireHookAuth, async (req, res) => {
+  const { order_number, identifier, change_type, details } = req.body || {};
+  if (!order_number || !identifier || !change_type) {
+    return res.json({ success: false, message: 'I need the order number, your contact info, and what you want changed before I can send that request.' });
+  }
+  console.log(`[PCS:request_change] order=${order_number} type=${change_type}`);
+  try {
+    if (!SHOPIFY_TOKEN) {
+      return res.json({ success: false, message: "I'm not able to process change requests right now. Please contact us at orders@printcutstick.net." });
+    }
+    const result = await fetchAndVerifyOrder(order_number, identifier);
+    if (result.error === 'order_not_found') {
+      return res.json({ success: false, message: `I wasn't able to find an order with number ${order_number}. Please double-check and try again.` });
+    }
+    if (result.error === 'identity_mismatch') {
+      return res.json({ success: false, message: "The information you provided doesn't match our records for that order." });
+    }
+    if (result.error) {
+      return res.json({ success: false, message: "I had trouble reaching the order system. Please try again in a moment." });
+    }
+    const o = result.order;
+    // Address change: only allowed if unfulfilled
+    if (change_type === 'address') {
+      const isUnfulfilled = !o.fulfillment_status || o.fulfillment_status === 'unfulfilled';
+      if (!isUnfulfilled) {
+        return res.json({ success: false, message: `I'm sorry — order ${o.name} has already been fulfilled or is in progress, so the shipping address can no longer be changed. Please contact us at orders@printcutstick.net for further help.` });
+      }
+    }
+    // Send approval request to Trevor via Telegram + SMS
+    const msg = `📦 PCS order change request\nOrder: ${o.name}\nCallerID: ${identifier}\nChange: ${change_type}\nDetails: ${details || '(none)'}\n\nPlease review and reply to caller or update in Shopify admin.`;
+    await sendTelegram(msg);
+    await sendSMS('+14043886888', msg.slice(0, 320));
+    console.log('[PCS:request_change] approval request sent to Trevor');
+    const confirmMsg = change_type === 'address'
+      ? `Got it. I've sent your address change request for order ${o.name} to our team for approval. They'll follow up with you shortly. No automatic changes have been made.`
+      : `Got it. I've sent your request for order ${o.name} to our team for review. They'll follow up with you shortly. No automatic changes have been made.`;
+    return res.json({ success: true, message: confirmMsg, order_name: o.name, request_sent: true });
+  } catch (err) {
+    console.error('[PCS:request_change] error:', err.message);
+    return res.json({ success: false, message: "I had trouble sending that request right now. Please contact us at orders@printcutstick.net." });
+  }
+});
+
 // ── WebSocket server ──────────────────────────────────────────────────────────
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/stream' });
