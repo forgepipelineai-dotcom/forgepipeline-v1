@@ -436,6 +436,27 @@ app.post('/twiml-test', (req, res) => {
   res.send(buildTwiML(wsUrl, true));
 });
 
+// ── POST /hook/pcs-lead — ElevenLabs post-call webhook for PCS ─────────────────
+app.post('/hook/pcs-lead', async (req, res) => {
+  res.json({ received: true }); // ack immediately
+  try {
+    const body = req.body || {};
+    const summary = body?.analysis?.transcript_summary
+      || body?.summary
+      || body?.transcript?.map?.(t => `${t.role}: ${t.message}`).join(' | ').slice(0, 300)
+      || 'No summary available';
+    const convId = body.conversation_id || '?';
+    const caller = body?.metadata?.phone_number || body?.caller_phone || 'unknown';
+    const msg = `📋 PCS lead — ${caller}\nConv: ${convId}\n${summary}`;
+    console.log('[HOOK] pcs-lead:', msg.slice(0, 200));
+    await sendTelegram(msg);
+    // Also SMS Trevor directly
+    await sendSMS('+14043886888', msg.slice(0, 320));
+  } catch (err) {
+    console.error('[HOOK] pcs-lead error:', err.message);
+  }
+});
+
 // ── Twilio recording callback ─────────────────────────────────────────────────
 app.post('/recording-status', (req, res) => {
   const { CallSid, RecordingUrl, RecordingStatus, RecordingDuration } = req.body;
