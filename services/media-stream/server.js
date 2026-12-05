@@ -478,6 +478,165 @@ app.post('/hook/pcs-lead', async (req, res) => {
   }
 });
 
+
+// ── ForgePipeline AI — in-memory consent + recent-contacts stores ─────────────
+// dropConsent: phone → {consent, ts}   — set by log_callback_consent tool
+// recentContacts: phone → {name, ts}   — set by post-call webhook, TTL 24h
+const dropConsent    = new Map();
+const recentContacts = new Map();
+const contactsByName = new Map(); // normalised lower-case name → phone
+const CONSENT_TTL_MS = 2 * 60 * 60 * 1000;   // 2 h
+const CONTACT_TTL_MS = 24 * 60 * 60 * 1000;  // 24 h
+const FP_BIZ_NAME    = process.env.FP_BIZ_NAME      || 'ForgePipeline';
+const GOOGLE_REVIEW  = process.env.GOOGLE_REVIEW_LINK || 'https://g.page/forgepipelineai/review';
+const SMS_FROM       = process.env.TWILIO_SMS_FROM   || TWILIO_FROM_NUMBER;
+
+function storeContact(phone, name) {
+  const ts = Date.now();
+  recentContacts.set(phone, { name, ts });
+  if (name) contactsByName.set(name.trim().toLowerCase(), phone);
+  for (const [k, v] of recentContacts) if (ts - v.ts > CONTACT_TTL_MS) recentContacts.delete(k);
+  for (const [k, v] of dropConsent)    if (ts - v.ts > CONSENT_TTL_MS) dropConsent.delete(k);
+}
+
+// ── POST /hook/fp/log-consent ─────────────────────────────────────────────────
+app.post('/hook/fp/log-consent', requireHookAuth, (req, res) => {
+  const { phone, consent } = req.body || {};
+  if (!phone) return res.json({ success: false, reason: 'phone required' });
+  const key = phone.replace(/\D/g, '').slice(-10);
+  dropConsent.set(key, { consent: !!consent, ts: Date.now() });
+  console.log(`[FP:consent] phone=${key} consent=${consent}`);
+  res.json({ success: true });
+});
+
+// ── POST /hook/fp/send-text ───────────────────────────────────────────────────
+app.post('/hook/fp/send-text', requireHookAuth, async (req, res) => {
+  const { phone, type, customer_name, appointment_datetime, business_name } = req.body || {};
+  if (!phone || !type) return res.json({ success: false, reason: 'phone and type required' });
+  const biz  = business_name || FP_BIZ_NAME;
+  const name = customer_name || 'there';
+  const opt  = 'Reply STOP to opt out.';
+  try {
+    if (type === 'confirmation') {
+      const when = appointment_datetime ? ` for ${appointment_datetime}` : '';
+      const msg  = `${biz}: Hi ${name}! Your appointment${when} is confirmed. We'll be in touch with details. ${opt}`;
+      await sendSMS(phone, msg);
+      storeContact(phone.replace(/\D/g,'').slice(-10), name);
+      return res.json({ success: true, type, message_sent: msg });
+    }
+    if (type === 'reminder') {
+      if (!appointment_datetime) return res.json({ success: false, reason: 'appointment_datetime required' });
+      const apptTs = new Date(appointment_datetime).getTime();
+      if (isNaN(apptTs)) return res.json({ success: false, reason: 'invalid appointment_datetime' });
+      const fireAt = apptTs - 24 * 60 * 60 * 1000;
+      const delay  = fireAt - Date.now();
+      if (delay <= 0 || delay > 7 * 24 * 60 * 60 * 1000)
+        return res.json({ success: false, reason: 'appointment must be 1-7 days from now' });
+      const remindMsg = `${biz}: Reminder — your appointment is tomorrow. Questions? Just call us. ${opt}`;
+      setTimeout(async () => {
+        try { await sendSMS(phone, remindMsg); }
+        catch (e) { console.error('[FP:reminder] SMS failed:', e.message); }
+      }, delay);
+      storeContact(phone.replace(/\D/g,'').slice(-10), name);
+      return res.json({ success: true, type, reminder_scheduled: true, fires_in_hours: Math.round(delay / 3600000) });
+    }
+    if (type === 'thank_you') {
+      const msg = `${biz}: Thanks, ${name} — great working with you! If you have a minute, a quick review means the world to us: ${GOOGLE_REVIEW} ${opt}`;
+      await sendSMS(phone, msg);
+      storeContact(phone.replace(/\D/g,'').slice(-10), name);
+      return res.json({ success: true, type, message_sent: msg });
+    }
+    return res.json({ success: false, reason: `unknown type '${type}'` });
+  } catch (err) {
+    console.error('[FP:send-text] error:', err.message);
+    return res.json({ success: false, reason: err.message });
+  }
+});
+
+// ── POST /hook/fp/post-call — ElevenLabs post-call + Twilio StatusCallback ───
+// Accepts both: ElevenLabs post-call JSON and Twilio StatusCallback form-encoded
+app.post('/hook/fp/post-call', async (req, res) => {
+  res.json({ received: true });
+  try {
+    const body   = req.body || {};
+
+    // Detect source: Twilio sends CallStatus; ElevenLabs sends analysis
+    const isTwilio = !!(body.CallStatus || body.CallSid);
+
+    let reason, dur, phone;
+    if (isTwilio) {
+      // Twilio StatusCallback: completed/failed/no-answer, Duration in seconds
+      const status   = (body.CallStatus || '').toLowerCase();
+      const duration = parseInt(body.CallDuration || '0', 10);
+      dur    = duration;
+      phone  = (body.From || body.To || '').replace(/\D/g,'').slice(-10);
+      // Dropped = short completed call (< 20s) OR non-completed status
+      reason = (status === 'completed' && duration < 20) ? 'short_call_possible_drop'
+             : (status !== 'completed')                  ? `twilio_${status}`
+             :                                             'completed_normal';
+    } else {
+      reason = body?.analysis?.termination_reason || 'unknown';
+      dur    = body?.metadata?.call_duration_secs || 0;
+      const rawPhone = body?.metadata?.phone_number || body?.caller_phone || '';
+      phone  = rawPhone.replace(/\D/g,'').slice(-10);
+    }
+    const transcript = (body?.transcript || []).map(m => m.message || '').join(' ');
+
+    // Persist caller name from transcript
+    const nameMatch = transcript.match(/(?:name is|i'm|i am|this is)\s+([A-Z][a-zA-Z '-]{1,25})/);
+    if (nameMatch && phone) storeContact(phone, nameMatch[1].trim());
+
+    const cleanEnds = ['user_ended_call','agent_ended_call','user_hangup','agent_hangup'];
+    const dropped   = !cleanEnds.includes(reason) && dur >= 10;
+    console.log(`[FP:post-call] phone=${phone} reason=${reason} dur=${dur}s dropped=${dropped}`);
+
+    if (dropped && phone) {
+      const biz = FP_BIZ_NAME;
+      const disconnectMsg = `${biz}: Looks like we got disconnected — sorry about that! Call us back any time. Reply STOP to opt out.`;
+      await sendSMS('+1' + phone, disconnectMsg).catch(e => console.error('[FP:drop-sms]', e.message));
+      const consent = dropConsent.get(phone);
+      if (consent?.consent) {
+        console.log(`[FP:post-call] placing ONE callback to +1${phone}`);
+        await placeElevenLabsCall('agent_7801m8srj5mhe5y9mmgemzt4520k', '+1' + phone, { reconnect: 'true' })
+          .catch(e => console.error('[FP:callback]', e.message));
+      }
+      dropConsent.delete(phone);
+    }
+  } catch (err) {
+    console.error('[FP:post-call] error:', err.message);
+  }
+});
+
+// ── POST /hook/fp/sms-inbound — owner texts "done – [name] [phone]" ───────────
+app.post('/hook/fp/sms-inbound', async (req, res) => {
+  res.sendStatus(200);
+  try {
+    const ownerPhone = req.body?.From || '';
+    const msgRaw     = (req.body?.Body || '').trim();
+    const doneMatch  = msgRaw.match(/^done\s*[-\u2013\u2014]\s*(.+)$/i);
+    if (!doneMatch) return;
+    const payload    = doneMatch[1].trim();
+    const phoneEx    = payload.match(/(\+?1?\d{10,})/);
+    const rawCustPhone = phoneEx ? phoneEx[1].replace(/\D/g,'').slice(-10) : null;
+    const custName   = payload.replace(/\+?1?[\d\s().-]{10,}/, '').trim() || 'customer';
+    let targetPhone  = rawCustPhone;
+    if (!targetPhone) targetPhone = contactsByName.get(custName.toLowerCase());
+    if (!targetPhone) {
+      await sendSMS(ownerPhone, `Couldn't find a number for "${custName}". Try: done - Name +14041234567`).catch(() => {});
+      return;
+    }
+    const to  = '+1' + targetPhone;
+    const biz = FP_BIZ_NAME;
+    const msg = `${biz}: Thanks, ${custName} — great working with you! A quick review means the world to us: ${GOOGLE_REVIEW} Reply STOP to opt out.`;
+    await sendSMS(to, msg);
+    await sendSMS(ownerPhone, `Review text sent to ${custName} (${to})`).catch(() => {});
+    console.log(`[FP:after-job] review sent to ${to}`);
+  } catch (err) {
+    console.error('[FP:sms-inbound] error:', err.message);
+  }
+});
+
+
 // ── Twilio recording callback ─────────────────────────────────────────────────
 app.post('/recording-status', (req, res) => {
   const { CallSid, RecordingUrl, RecordingStatus, RecordingDuration } = req.body;
