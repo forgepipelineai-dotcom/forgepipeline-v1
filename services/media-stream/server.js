@@ -19,7 +19,7 @@ const TELEGRAM_BOT_TOKEN   = process.env.TELEGRAM_BOT_TOKEN || '8473817355:AAElF
 const TELEGRAM_CHAT_ID     = '5995590724';
 const HOOK_SECRET          = 'forgepipeline-hook-2026';
 const TWILIO_FROM_NUMBER   = '+14709703015';
-const CAL_BOOKING_URL      = 'https://cal.com/forgepipelineai-dexwh1/30min';
+const CAL_BOOKING_URL      = 'https://cal.com/trevorgreen/30min';
 const CAL_API_KEY          = process.env.CAL_API_KEY || 'cal_live_ecaf789f1bb925fda338309e70ab9c7a';
 const CAL_EVENT_TYPE_ID    = 8138799;
 const CAL_API_VERSION      = '2024-06-14';
@@ -434,6 +434,27 @@ app.post('/twiml-test', (req, res) => {
   if (callSid) twimlCalledAt.set(callSid, Date.now());
   res.set('Content-Type', 'text/xml');
   res.send(buildTwiML(wsUrl, true));
+});
+
+// ── POST /twiml-demo — demo line (+14709703015): fictional roofing co, dual-channel record ──
+// Routes to ElevenLabs Demo Receptionist (agent_0501m8sw62pcezxt0s594p8e0jxg)
+// with dual-channel Twilio recording so Trevor can capture real samples.
+const DEMO_AGENT_ID = 'agent_0501m8sw62pcezxt0s594p8e0jxg';
+app.post('/twiml-demo', (req, res) => {
+  const PUBLIC_URL = process.env.PUBLIC_URL || 'https://forgepipeline-media-stream-production.up.railway.app';
+  const recordingCallback = `${PUBLIC_URL}/recording-status`;
+  res.set('Content-Type', 'text/xml');
+  res.send(`<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Record recordingStatusCallback="${recordingCallback}" recordingChannels="dual" trim="do-not-trim" />
+  <Connect>
+    <Stream url="wss://api.elevenlabs.io/twilio/inbound_call">
+      <Parameter name="agent_id" value="${DEMO_AGENT_ID}" />
+      <Parameter name="company_name" value="Peachtree Roofing" />
+      <Parameter name="trade" value="roofing" />
+    </Stream>
+  </Connect>
+</Response>`);
 });
 
 // ── POST /hook/pcs-lead — ElevenLabs post-call webhook for PCS ─────────────────
