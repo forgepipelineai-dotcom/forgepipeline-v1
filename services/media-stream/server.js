@@ -471,8 +471,21 @@ app.post('/hook/pcs-lead', async (req, res) => {
     const msg = `📋 PCS lead — ${caller}\nConv: ${convId}\n${summary}`;
     console.log('[HOOK] pcs-lead:', msg.slice(0, 200));
     await sendTelegram(msg);
-    // Also SMS Trevor directly
     await sendSMS('+14043886888', msg.slice(0, 320));
+
+    // Forward to Next.js portal to create/update Lead in DB
+    const APP_URL = process.env.APP_URL || 'https://app.forgepipelineai.com';
+    const HOOK_SECRET = process.env.WEBHOOK_SECRET || 'forgepipeline-hook-2026';
+    const payload = JSON.stringify({
+      ...body,
+      agent_id: body.agent_id || 'agent_0301m8zwnv1nfjgsa687fk9j02t8',
+    });
+    https.request(
+      { hostname: new URL(APP_URL).hostname, path: '/api/webhooks/post-call', method: 'POST',
+        headers: { 'Authorization': `Bearer ${HOOK_SECRET}`, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } },
+      (r) => { let d=''; r.on('data',c=>d+=c); r.on('end',()=>console.log('[HOOK] pcs-lead portal:', d.slice(0,120))); }
+    ).on('error', (e) => console.error('[HOOK] pcs-lead portal error:', e.message))
+     .end(payload);
   } catch (err) {
     console.error('[HOOK] pcs-lead error:', err.message);
   }
