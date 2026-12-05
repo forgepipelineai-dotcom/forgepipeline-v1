@@ -1,63 +1,232 @@
-// ForgePipeline AI — Dashboard Layout (ChatGPT reference design)
-import type { Metadata } from 'next';
+// ForgePipeline AI — Dashboard Layout with mobile hamburger menu
+'use client';
+
 import Link from 'next/link';
-import s from './dashboard.module.css';
+import { usePathname } from 'next/navigation';
+import { useState, useEffect } from 'react';
 
-export const metadata: Metadata = {
-  metadataBase: new URL('https://forgepipelineai.com'),
-  title: 'Dashboard — ForgePipeline AI',
-  description: 'Your ForgePipeline AI command center — leads, pipeline, AI activity.',
-  robots: { index: false, follow: false },
-};
+const NAV = [
+  { href: '/dashboard', label: 'Dashboard', icon: IconDashboard, exact: true },
+  { href: '/dashboard/calls', label: 'Calls', icon: IconPhone },
+  { href: '/dashboard/leads', label: 'Leads', icon: IconLeads },
+  { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings },
+  { href: '/dashboard/billing', label: 'Billing', icon: IconBilling },
+  { href: '/dashboard/help', label: 'Help', icon: IconHelp },
+];
 
-// Inline SVG forge mark (matches mock)
-function ForgeMark() {
+function IconDashboard() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>;
+}
+function IconPhone() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M5.5 4h3l1.5 4-2 1.5c1 2 3 4 5 5L14.5 12l4 1.5v3c0 1-1 2-2 2C7 20 4 7 4 5.5 4 4.5 5 4 5.5 4z"/></svg>;
+}
+function IconLeads() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.87"/></svg>;
+}
+function IconSettings() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>;
+}
+function IconBilling() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h2m4 0h4"/></svg>;
+}
+function IconHelp() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>;
+}
+function ForgeLogo() {
+  return <svg viewBox="0 0 36 36" width={28} height={28} fill="none" aria-hidden><rect width="36" height="36" rx="8" fill="#B87333"/><text x="7" y="26" fontFamily="system-ui,-apple-system,sans-serif" fontWeight="900" fontSize="18" fill="#0B0D10">FP</text></svg>;
+}
+function IconHamburger() {
+  return <svg width={22} height={22} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>;
+}
+function IconClose() {
+  return <svg width={22} height={22} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></svg>;
+}
+
+function NavLinks({ onNav }: { onNav?: () => void }) {
+  const pathname = usePathname();
   return (
-    <svg viewBox="0 0 32 32" fill="currentColor" width={24} height={24} aria-hidden>
-      <path d="M5 5h22v6H12v4h11l-5 6h-6v6H5z" />
-      <path d="m25 14 4 4-8 9h-6z" opacity={0.65} />
-    </svg>
+    <nav style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px', flex: 1 }}>
+      {NAV.map(({ href, label, icon: Icon, exact }) => {
+        const active = exact ? pathname === href : pathname.startsWith(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNav}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 10,
+              padding: '11px 12px', borderRadius: 10, textDecoration: 'none',
+              fontSize: 15, fontWeight: active ? 600 : 400,
+              color: active ? '#F9FAFB' : '#6B7280',
+              background: active ? '#13161C' : 'transparent',
+              transition: 'all 0.15s',
+              minHeight: 44, // accessible tap target
+            }}
+          >
+            <span style={{ color: active ? '#B87333' : 'currentColor', display: 'flex' }}>
+              <Icon />
+            </span>
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  // Close menu on route change
+  const pathname = usePathname();
+  useEffect(() => { setMenuOpen(false); }, [pathname]);
+
+  // Prevent body scroll when menu open
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = menuOpen ? 'hidden' : '';
+    }
+    return () => { if (typeof document !== 'undefined') document.body.style.overflow = ''; };
+  }, [menuOpen]);
+
   return (
-    <div style={{ background: 'var(--bg, #0B1321)', color: 'var(--text, #fff)', minHeight: '100vh', fontFamily: 'system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif' }}>
+    <div style={{
+      display: 'flex', minHeight: '100vh', background: '#0B0D10',
+      fontFamily: "'Inter', system-ui, -apple-system, sans-serif", color: '#F9FAFB',
+    }}>
       <a href="#main-content" className="sr-only focus:not-sr-only">Skip to main content</a>
 
-      {/* NAV */}
-      <header className={s.navWrap} role="banner">
-        <nav className={s.nav} aria-label="Dashboard navigation">
-          <Link href="/dashboard" className={s.brand}>
-            <span className={s.mark}><ForgeMark /></span>
-            ForgePipeline <b className={s.brandCopper}>AI</b>
-          </Link>
+      {/* ── DESKTOP SIDEBAR (hidden on mobile) ── */}
+      <aside style={{
+        width: 220, minHeight: '100vh', background: '#0B0D10',
+        borderRight: '1px solid #1E2229', display: 'flex', flexDirection: 'column',
+        padding: '0 0 24px', position: 'sticky', top: 0, height: '100vh',
+        overflowY: 'auto', flexShrink: 0,
+      }}
+        className="desktop-sidebar"
+      >
+        <div style={{ padding: '20px 16px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <ForgeLogo />
+          <div>
+            <div style={{ color: '#F9FAFB', fontWeight: 700, fontSize: 14, lineHeight: 1.2 }}>ForgePipeline</div>
+            <div style={{ color: '#B87333', fontWeight: 600, fontSize: 11, letterSpacing: '0.08em' }}>AI PORTAL</div>
+          </div>
+        </div>
+        <div style={{ height: 1, background: '#1E2229', margin: '0 16px 16px' }} />
+        <NavLinks />
+        <div style={{ padding: '12px 16px 0', borderTop: '1px solid #1E2229', marginTop: 'auto' }}>
+          <div style={{ fontSize: 12, color: '#4B5563' }}>ForgePipeline AI © 2026</div>
+        </div>
+      </aside>
 
-          <div className={s.links}>
-            <Link href="/dashboard" className={`${s.link} ${s.linkActive}`}>Overview</Link>
-            <Link href="/dashboard/leads" className={s.link}>Leads</Link>
-            <Link href="/dashboard" className={s.link}>Calls</Link>
-            <Link href="/dashboard" className={s.link}>SMS</Link>
-            <Link href="/onboarding" className={s.link}>Settings</Link>
+      {/* ── MOBILE OVERLAY SIDEBAR ── */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.65)',
+            zIndex: 40, display: 'none',
+          }}
+          className="mobile-overlay"
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        style={{
+          position: 'fixed', top: 0, left: 0, bottom: 0, width: 260,
+          background: '#0B0D10', borderRight: '1px solid #1E2229',
+          display: 'flex', flexDirection: 'column', padding: '0 0 24px',
+          zIndex: 50, overflowY: 'auto',
+          transform: menuOpen ? 'translateX(0)' : 'translateX(-100%)',
+          transition: 'transform 0.25s cubic-bezier(0.4,0,0.2,1)',
+        }}
+        className="mobile-sidebar"
+        aria-label="Navigation menu"
+        aria-hidden={!menuOpen}
+      >
+        <div style={{ padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <ForgeLogo />
+            <div>
+              <div style={{ color: '#F9FAFB', fontWeight: 700, fontSize: 14 }}>ForgePipeline</div>
+              <div style={{ color: '#B87333', fontWeight: 600, fontSize: 11, letterSpacing: '0.08em' }}>AI PORTAL</div>
+            </div>
+          </div>
+          <button
+            onClick={() => setMenuOpen(false)}
+            style={{ background: 'none', border: 'none', color: '#6B7280', cursor: 'pointer', padding: 6 }}
+            aria-label="Close menu"
+          >
+            <IconClose />
+          </button>
+        </div>
+        <div style={{ height: 1, background: '#1E2229', margin: '0 16px 12px' }} />
+        <NavLinks onNav={() => setMenuOpen(false)} />
+        <div style={{ padding: '12px 16px 0', borderTop: '1px solid #1E2229', marginTop: 'auto' }}>
+          <div style={{ fontSize: 12, color: '#4B5563' }}>ForgePipeline AI © 2026</div>
+        </div>
+      </aside>
+
+      {/* ── MAIN AREA ── */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        <header style={{
+          height: 56, borderBottom: '1px solid #1E2229',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '0 16px 0 16px', background: '#0B0D10',
+          position: 'sticky', top: 0, zIndex: 10,
+        }}>
+          {/* Hamburger — only visible on mobile */}
+          <button
+            onClick={() => setMenuOpen(true)}
+            style={{
+              background: 'none', border: 'none', color: '#9CA3AF',
+              cursor: 'pointer', padding: '6px', display: 'none',
+              alignItems: 'center', justifyContent: 'center',
+              borderRadius: 8, minWidth: 40, minHeight: 40,
+            }}
+            className="hamburger-btn"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+          >
+            <IconHamburger />
+          </button>
+
+          <div style={{ fontSize: 13, color: '#6B7280' }} className="app-url-label">
+            app.forgepipelineai.com
           </div>
 
-          <div className={s.account}>
-            <span className={s.orgBadge}>Forge Pipeline LLC</span>
-            <span className={s.avatar} aria-label="Account: Trevor Green">TG</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{
+              width: 32, height: 32, borderRadius: '50%', background: '#13161C',
+              border: '1px solid #1E2229', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', fontSize: 12, fontWeight: 600, color: '#B87333',
+            }}>
+              A
+            </div>
           </div>
-        </nav>
-      </header>
+        </header>
 
-      {/* MAIN */}
-      <main id="main-content" role="main">
-        {children}
-      </main>
+        <main id="main-content" style={{ flex: 1, padding: '24px 16px', overflowX: 'hidden' }}>
+          {children}
+        </main>
+      </div>
 
-      {/* FOOTER */}
-      <footer className={s.footer} role="contentinfo">
-        <span>ForgePipeline AI © 2026 — All rights reserved.</span>
-        <span className={s.footerDemo}>FORGE / AI EMPLOYEE PLATFORM</span>
-      </footer>
+      {/* ── RESPONSIVE CSS ── */}
+      <style>{`
+        @media (max-width: 767px) {
+          .desktop-sidebar { display: none !important; }
+          .hamburger-btn   { display: flex !important; }
+          .mobile-sidebar  { display: flex !important; }
+          .mobile-overlay  { display: block !important; }
+          .app-url-label   { display: none; }
+        }
+        @media (min-width: 768px) {
+          .mobile-sidebar  { display: none !important; }
+          .mobile-overlay  { display: none !important; }
+          .hamburger-btn   { display: none !important; }
+        }
+        * { -webkit-tap-highlight-color: transparent; }
+      `}</style>
     </div>
   );
 }

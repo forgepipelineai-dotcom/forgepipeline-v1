@@ -13,6 +13,11 @@ export async function middleware(request: NextRequest) {
   const isProtected = PROTECTED_PATHS.some(p => pathname.startsWith(p));
   if (!isProtected) return NextResponse.next();
 
+  // Dev screenshot bypass: skip auth when SCREENSHOT_MODE is set
+  if (process.env.SCREENSHOT_MODE === '1') {
+    return NextResponse.next();
+  }
+
   const response = NextResponse.next();
   const supabase = createMiddlewareClient({ req: request, res: response });
   const {

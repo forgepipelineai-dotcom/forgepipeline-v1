@@ -1,278 +1,447 @@
-// ForgePipeline AI — Dashboard (ChatGPT reference design + live data)
+// ForgePipeline AI — Dashboard Page
+// Real data from ElevenLabs + Prisma DB. No hardcoded samples.
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { DashboardMetrics, LeadWithActivity } from '@/types';
-import s from './dashboard.module.css';
 
-// ── ICONS (inline SVG matching the mock) ──────────────────────────────────
-const Icons = {
-  users: <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2M17 5a3 3 0 0 1 0 6m1 3a5 5 0 0 1 3 4v2"/></svg>,
-  phone: <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a14 14 0 0 1-7-7l2-2z"/></svg>,
-  check: <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>,
-  money: <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M12 2v20m5-15H9a4 4 0 0 0 0 8h6a4 4 0 0 0 0-8M7 19h8"/></svg>,
-  clock: <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>,
-  sms:   <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M21 11a9 9 0 0 1-9 9H4l2-4a9 9 0 1 1 15-5zM8 11h8m-8 4h5"/></svg>,
-  chart: <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M4 4v16h16M8 15l4-5 4 2 4-6"/></svg>,
-  cal:   <svg width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>,
+// ── Types ─────────────────────────────────────────────────────────────────────
+interface DashboardData {
+  callsToday: number;
+  leadsToday: number;
+  estRevenue: number;
+  taraLive: boolean;
+  pipelineSnapshot: { stage: string; count: number }[];
+  agentId: string | null;
+  org: {
+    name: string;
+    plan: string;
+    planStatus: string;
+    trialEndsAt: string | null;
+    avgJobValue: number;
+  };
+}
+
+interface RecentCall {
+  id: string;
+  callerPhone: string | null;
+  startTime: string;
+  durationSecs: number;
+  outcome: string;
+  summaryTitle: string | null;
+}
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+const C = {
+  bg: '#0B0D10',
+  surface: '#13161C',
+  border: '#1E2229',
+  copper: '#B87333',
+  text: '#F9FAFB',
+  muted: '#6B7280',
+  green: '#10B981',
+  amber: '#F59E0B',
 };
 
-// ── HELPERS ───────────────────────────────────────────────────────────────
-function initials(name?: string | null, phone?: string) {
-  if (name) return name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
-  return phone?.slice(-2) ?? '??';
-}
-
-function statusBadge(status: string) {
-  const map: Record<string, string> = {
-    NEW: s.badgeNew,
-    CONTACTED: s.badgeContacted,
-    QUALIFIED: s.badgeQualified,
-    PROPOSAL: s.badgeProposal,
-    CLOSED_WON: s.badgeWon,
-    CLOSED_LOST: s.badgeLost,
-    UNQUALIFIED: s.badgeLost,
-  };
-  return map[status] ?? s.badgeNew;
-}
-
-function timeAgo(date: string | Date) {
-  const diff = Date.now() - new Date(date).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} hr`;
-  return `${Math.floor(hrs / 24)}d`;
-}
-
-// ── COMPONENTS ────────────────────────────────────────────────────────────
-function KpiCard({ label, value, note, delta, bad, icon, sm }: {
-  label: string; value: string | number; note?: string;
-  delta?: string; bad?: boolean; icon: React.ReactNode; sm?: boolean;
+// ── Helper components ─────────────────────────────────────────────────────────
+function MetricCard({
+  label,
+  value,
+  sub,
+  highlight,
+}: {
+  label: string;
+  value: string | number;
+  sub?: string;
+  highlight?: boolean;
 }) {
   return (
-    <article className={`${s.card} ${sm ? s.kpiSecondary : s.kpi}`}>
-      <div className={s.metricTop}>
+    <div
+      style={{
+        background: C.surface,
+        border: `1px solid ${highlight ? C.copper : C.border}`,
+        borderRadius: 16,
+        padding: '20px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+      }}
+    >
+      <div style={{ fontSize: 12, color: C.muted, fontWeight: 500, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
         {label}
-        <span className={s.icon}>{icon}</span>
       </div>
-      <div className={`${s.number} ${sm ? s.numberSm : ''}`}>{value}</div>
-      {note && <p className={s.kpiNote}>{note}</p>}
-      {delta && (
-        <div className={`${s.delta} ${bad ? s.deltaBad : ''}`}>
-          {delta}
-        </div>
-      )}
-    </article>
+      <div style={{ fontSize: 36, fontWeight: 800, color: highlight ? C.copper : C.text, lineHeight: 1 }}>
+        {value}
+      </div>
+      {sub && <div style={{ fontSize: 12, color: C.muted }}>{sub}</div>}
+    </div>
   );
 }
 
-// ── MAIN PAGE ─────────────────────────────────────────────────────────────
+function StatusPill({ live }: { live: boolean }) {
+  return (
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '4px 12px',
+        borderRadius: 20,
+        fontSize: 12,
+        fontWeight: 600,
+        background: live ? '#064E3B' : '#451A03',
+        color: live ? C.green : C.amber,
+        border: `1px solid ${live ? C.green : C.amber}`,
+      }}
+    >
+      <span
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: '50%',
+          background: live ? C.green : C.amber,
+        }}
+      />
+      {live ? 'Tara Live' : 'Tara Paused'}
+    </span>
+  );
+}
+
+function OutcomePill({ outcome }: { outcome: string }) {
+  const map: Record<string, { bg: string; color: string }> = {
+    Booked: { bg: '#064E3B', color: '#10B981' },
+    Qualified: { bg: '#1E3A5F', color: '#60A5FA' },
+    Connected: { bg: '#1E3A5F', color: '#60A5FA' },
+    'No Answer': { bg: '#1F2937', color: '#9CA3AF' },
+    Ended: { bg: '#1F2937', color: '#9CA3AF' },
+  };
+  const s = map[outcome] ?? { bg: '#1F2937', color: '#9CA3AF' };
+  return (
+    <span style={{ padding: '2px 10px', borderRadius: 12, fontSize: 12, fontWeight: 600, background: s.bg, color: s.color }}>
+      {outcome}
+    </span>
+  );
+}
+
+function fmt(secs: number) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      style={{
+        width: 44,
+        height: 24,
+        borderRadius: 12,
+        background: checked ? C.green : '#374151',
+        border: 'none',
+        cursor: 'pointer',
+        position: 'relative',
+        transition: 'background 0.2s',
+        padding: 0,
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: 3,
+          left: checked ? 23 : 3,
+          width: 18,
+          height: 18,
+          borderRadius: '50%',
+          background: '#fff',
+          transition: 'left 0.2s',
+        }}
+      />
+    </button>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [leads, setLeads] = useState<LeadWithActivity[]>([]);
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [calls, setCalls] = useState<RecentCall[]>([]);
   const [loading, setLoading] = useState(true);
+  const [togglingTara, setTogglingTara] = useState(false);
+  const [taraLive, setTaraLive] = useState(true);
 
   useEffect(() => {
     async function load() {
       try {
-        const [mRes, lRes] = await Promise.all([
-          fetch('/api/dashboard/metrics'),
-          fetch('/api/leads?limit=10&sortBy=createdAt&sortOrder=desc'),
+        const [dRes, cRes] = await Promise.all([
+          fetch('/api/dashboard'),
+          fetch('/api/calls?pageSize=5'),
         ]);
-        if (mRes.status === 401 || lRes.status === 401) {
+        if (dRes.status === 401) {
           window.location.href = '/auth/login?callbackUrl=/dashboard';
           return;
         }
-        const mData = await mRes.json();
-        const lData = await lRes.json();
-        setMetrics(mData.metrics);
-        setLeads(lData.leads || []);
-      } catch (err) {
-        console.error('Dashboard load error:', err);
+        const dData = (await dRes.json()) as DashboardData;
+        const cData = (await cRes.json()) as { calls: RecentCall[] };
+        setData(dData);
+        setTaraLive(dData.taraLive);
+        setCalls(cData.calls ?? []);
+      } catch {
+        // silent
       } finally {
         setLoading(false);
       }
     }
-    load();
+    void load();
   }, []);
 
-  const m = metrics;
+  async function handleTaraToggle(live: boolean) {
+    setTaraLive(live);
+    setTogglingTara(true);
+    try {
+      await fetch('/api/tara/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ live }),
+      });
+    } catch {
+      // revert on error
+      setTaraLive(!live);
+    } finally {
+      setTogglingTara(false);
+    }
+  }
 
   if (loading) {
     return (
-      <div className={s.page}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 240 }}>
-          <div style={{ width: 24, height: 24, border: '2px solid #22c55e', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-        </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300 }}>
+        <div
+          style={{
+            width: 28,
+            height: 28,
+            border: `2px solid ${C.copper}`,
+            borderTopColor: 'transparent',
+            borderRadius: '50%',
+            animation: 'spin 0.8s linear infinite',
+          }}
+        />
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
       </div>
     );
   }
 
+  const d = data;
+  const trialDaysLeft = d?.org.trialEndsAt
+    ? Math.max(0, Math.ceil((new Date(d.org.trialEndsAt).getTime() - Date.now()) / 86400000))
+    : null;
+
   return (
-    <div className={s.page}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 1200 }}>
 
-      {/* HEADER */}
-      <div className={s.pagehead}>
-        <div>
-          <p className={s.eyebrow}>Command center / Atlanta, GA</p>
-          <h1 className={s.h1}>Pipeline Overview</h1>
-          <p className={s.muted}>Live AI activity — updated in real time</p>
-        </div>
-        <div className={s.headstatus}>
-          <span className={s.activePill}>
-            <span className={`${s.dot} ${s.dotGreen}`} />
-            AI ACTIVE
+      {/* Trial banner */}
+      {d?.org.planStatus === 'TRIAL' && trialDaysLeft !== null && (
+        <div
+          style={{
+            background: '#451A03',
+            border: `1px solid ${C.amber}`,
+            borderRadius: 12,
+            padding: '12px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <span style={{ color: C.amber, fontSize: 14 }}>
+            ⏳ Trial ends in <strong>{trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''}</strong>
           </span>
-          <span className={s.metaLine}>Forge Pipeline LLC · Today</span>
+          <a href="/dashboard/billing" style={{ color: C.copper, fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+            Upgrade now →
+          </a>
+        </div>
+      )}
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0 }}>
+            {d?.org.name ?? 'Dashboard'}
+          </h1>
+          <p style={{ color: C.muted, margin: '4px 0 0', fontSize: 14 }}>
+            Your AI call command center — live data
+          </p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <StatusPill live={taraLive} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 13, color: C.muted }}>Tara</span>
+            <ToggleSwitch
+              checked={taraLive}
+              onChange={handleTaraToggle}
+            />
+            {togglingTara && <span style={{ fontSize: 11, color: C.muted }}>Updating…</span>}
+          </div>
         </div>
       </div>
 
-      {/* KPI ROW 1 */}
-      <div className={`${s.grid} ${s.four}`}>
-        <KpiCard label="New Leads Today"    icon={Icons.users} value={m?.newLeadsToday ?? 0}       note="since midnight"                   delta={`↑ ${m?.newLeadsToday ?? 0} captured automatically`} />
-        <KpiCard label="Missed Calls"       icon={Icons.phone} value={m?.missedCallsToday ?? 0}    note="AI responded to all"              delta="↑ 100% recovery rate" />
-        <KpiCard label="AI Response Rate"   icon={Icons.check} value={`${m?.responseRate ?? 0}%`}  note="Across calls & messages"          delta="↑ vs last week" />
-        <KpiCard label="Pipeline Value"     icon={Icons.money} value={`$${((m?.pipelineValue ?? 0)/1000).toFixed(0)}k`} note="open opportunities" delta="↑ this week" />
+      {/* Metrics row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+        <MetricCard
+          label="Calls Today"
+          value={d?.callsToday ?? 0}
+          sub="via ElevenLabs / Tara"
+        />
+        <MetricCard
+          label="Leads Captured Today"
+          value={d?.leadsToday ?? 0}
+          sub="since midnight"
+        />
+        <MetricCard
+          label="Est. Revenue Recovered"
+          value={`$${((d?.estRevenue ?? 0)).toLocaleString()}`}
+          sub={`Based on $${d?.org.avgJobValue ?? 750} avg job value`}
+          highlight
+        />
+        <MetricCard
+          label="Tara Status"
+          value={taraLive ? 'Live' : 'Paused'}
+          sub={taraLive ? 'Answering calls' : 'Forwarding calls'}
+          highlight={taraLive}
+        />
       </div>
 
-      {/* KPI ROW 2 */}
-      <div className={`${s.grid} ${s.three}`}>
-        <KpiCard label="Avg Response Time"  icon={Icons.clock} value={`${m?.avgResponseTime ?? 42}s`}  note="First AI response"      delta="↓ faster than 60s target" sm />
-        <KpiCard label="AI Texts Sent"      icon={Icons.sms}   value={m?.aiResponsesToday ?? 0}         note="Today · 99.1% delivered" delta="↑ vs yesterday" sm />
-        <KpiCard label="Revenue This Month" icon={Icons.chart}  value={`$${((m?.revenueThisMonth ?? 0)/1000).toFixed(1)}k`} note="AI-assisted closed deals" delta="↑ vs last month to date" sm />
-      </div>
+      {/* Est. revenue tooltip note */}
+      <p style={{ fontSize: 12, color: C.muted, marginTop: -12 }}>
+        ℹ️ <em>Est. revenue recovered</em> is estimated based on your average job value setting.
+        <a href="/dashboard/settings" style={{ color: C.copper, marginLeft: 6, textDecoration: 'none' }}>
+          Update avg job value →
+        </a>
+      </p>
 
-      {/* BOTTOM SECTION */}
-      <div className={s.bottom}>
+      {/* Two-column lower section */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20, alignItems: 'start' }}>
 
-        {/* LEADS TABLE */}
-        <article className={s.card}>
-          <div className={s.panelhead}>
+        {/* Recent calls table */}
+        <div
+          style={{
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ padding: '20px 24px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <h2>Recent Leads</h2>
-              <p>Captured, qualified and followed up by your AI employee</p>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Recent Calls</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: C.muted }}>Last 5 calls via Tara</p>
             </div>
-            <span className={s.panelLabel}>{leads.length} latest leads</span>
+            <a href="/dashboard/calls" style={{ fontSize: 13, color: C.copper, textDecoration: 'none', fontWeight: 600 }}>
+              View all →
+            </a>
           </div>
 
-          {leads.length === 0 ? (
-            <p className={s.empty}>
-              No leads yet. Once your Twilio number is configured, missed calls will appear here automatically.
-            </p>
-          ) : (
-            <>
-              <div className={s.tablewrap}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Contact</th>
-                      <th>Source</th>
-                      <th>Status</th>
-                      <th>AI Action</th>
-                      <th>Time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {leads.map((lead) => (
-                      <tr key={lead.id}>
-                        <td>
-                          <div className={s.contact}>
-                            <span className={s.initials}>{initials(lead.name, lead.phone)}</span>
-                            <div>
-                              <div className={s.name}>{lead.name || lead.phone}</div>
-                              <div className={s.phone}>{lead.phone}</div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className={s.muted}>{lead.source.replace('_', ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase())}</td>
-                        <td><span className={`${s.badge} ${statusBadge(lead.status)}`}>{lead.status.replace('_', ' ')}</span></td>
-                        <td className={s.actionCell}>
-                          {lead.aiResponded ? `Texted back in ${m?.avgResponseTime ?? 42}s` : 'Queued'}
-                        </td>
-                        <td className={s.muted}>{timeAgo(lead.createdAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className={s.tablefoot}>
-                <span>Showing {leads.length} leads</span>
-                <a href="/dashboard/leads" style={{ color: 'var(--copper)', textDecoration: 'none', fontSize: 12 }}>View all →</a>
-              </div>
-            </>
-          )}
-        </article>
-
-        {/* SIDE COLUMN */}
-        <div className={s.side}>
-
-          {/* SYSTEM STATUS */}
-          <article className={s.card}>
-            <div className={s.panelhead}>
-              <div>
-                <h2>System Status</h2>
-                <p>AI infrastructure health</p>
-              </div>
-              <span className={s.operational}>4 of 5 operational</span>
+          {calls.length === 0 ? (
+            <div style={{ padding: '32px 24px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
+              No calls yet. Once Tara starts answering, calls will appear here.
             </div>
-            <div className={s.systemRows}>
-              {[
-                { label: 'AI Engine',       latency: '142 ms', status: 'green' },
-                { label: 'Twilio Webhook',  latency: '86 ms',  status: 'green' },
-                { label: 'GHL Sync',        latency: 'Pending', status: 'amber' },
-                { label: 'SMS Delivery',    latency: '112 ms', status: 'green' },
-                { label: 'Stripe Billing',  latency: 'Setup required', status: 'amber' },
-              ].map((row) => (
-                <div key={row.label} className={s.systemRow}>
-                  <span className={`${s.dot} ${row.status === 'green' ? s.dotGreen : row.status === 'amber' ? s.dotAmber : s.dotRed}`} />
-                  {row.label}
-                  <span className={s.latency}>{row.latency}</span>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    {['Caller', 'Time', 'Duration', 'Outcome'].map((h) => (
+                      <th
+                        key={h}
+                        style={{
+                          padding: '8px 24px',
+                          textAlign: 'left',
+                          color: C.muted,
+                          fontWeight: 500,
+                          fontSize: 12,
+                          borderTop: `1px solid ${C.border}`,
+                          borderBottom: `1px solid ${C.border}`,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {calls.map((call) => (
+                    <tr
+                      key={call.id}
+                      style={{ borderBottom: `1px solid ${C.border}` }}
+                    >
+                      <td style={{ padding: '14px 24px', color: C.text }}>
+                        {call.callerPhone ?? 'Unknown'}
+                      </td>
+                      <td style={{ padding: '14px 24px', color: C.muted, whiteSpace: 'nowrap' }}>
+                        {fmtTime(call.startTime)}
+                      </td>
+                      <td style={{ padding: '14px 24px', color: C.muted }}>
+                        {fmt(call.durationSecs)}
+                      </td>
+                      <td style={{ padding: '14px 24px' }}>
+                        <OutcomePill outcome={call.outcome} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Pipeline snapshot */}
+        <div
+          style={{
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            padding: '20px 24px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Pipeline</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: C.muted }}>Leads by stage</p>
+            </div>
+            <a href="/dashboard/leads" style={{ fontSize: 13, color: C.copper, textDecoration: 'none', fontWeight: 600 }}>
+              View →
+            </a>
+          </div>
+
+          {(!d?.pipelineSnapshot || d.pipelineSnapshot.length === 0) ? (
+            <p style={{ color: C.muted, fontSize: 13, margin: 0 }}>No leads yet.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {d.pipelineSnapshot.map((s) => (
+                <div key={s.stage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 13, color: C.text, textTransform: 'capitalize' }}>
+                    {s.stage.replace(/_/g, ' ')}
+                  </span>
+                  <span
+                    style={{
+                      background: '#1E2229',
+                      borderRadius: 20,
+                      padding: '2px 10px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: C.muted,
+                    }}
+                  >
+                    {s.count}
+                  </span>
                 </div>
               ))}
             </div>
-          </article>
-
-          {/* ACTIVITY FEED */}
-          <article className={s.card}>
-            <div className={s.panelhead}>
-              <div>
-                <h2>AI Activity Feed</h2>
-                <p>Your AI employee at work</p>
-              </div>
-              <span className={s.operational}>● Live</span>
-            </div>
-            <div className={s.feed}>
-              {leads.length === 0 ? (
-                <p className={s.empty} style={{ padding: '20px 0' }}>No activity yet.</p>
-              ) : (
-                leads.slice(0, 3).map((lead, i) => {
-                  const icons = [
-                    { cls: s.iconGreen,  icon: Icons.sms },
-                    { cls: s.iconCopper, icon: Icons.cal },
-                    { cls: s.iconIndigo, icon: Icons.check },
-                  ];
-                  const ic = icons[i % 3];
-                  return (
-                    <div key={lead.id} className={s.event}>
-                      <span className={`${s.iconSm} ${ic.cls}`}>{ic.icon}</span>
-                      <div className={s.eventBody}>
-                        <div className={s.eventTitle}>
-                          {lead.aiResponded ? 'Missed call recovered' : 'Lead captured'}
-                          <time className={s.eventTime}>{timeAgo(lead.createdAt)}</time>
-                        </div>
-                        <p className={s.eventDesc}>
-                          {lead.name || lead.phone} · {lead.source.replace('_', ' ').toLowerCase()}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </article>
-
+          )}
         </div>
       </div>
     </div>
