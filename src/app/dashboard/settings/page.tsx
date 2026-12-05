@@ -89,7 +89,20 @@ function ToggleSwitch({ checked, onChange, disabled }: { checked: boolean; onCha
   );
 }
 
+function useIsMobile() {
+  const [mobile, setMobile] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 640px)');
+    setMobile(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setMobile(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+  return mobile;
+}
+
 export default function SettingsPage() {
+  const isMobile = useIsMobile();
   const [settings, setSettings] = useState<OrgSettings | null>(null);
   const [knowledge, setKnowledge] = useState<KnowledgeItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -219,7 +232,7 @@ export default function SettingsPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 900 }}>
 
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+      <div style={{ display: 'flex', alignItems: isMobile ? 'flex-start' : 'center', flexDirection: isMobile ? 'column' : 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0 }}>Tara Settings</h1>
           <p style={{ color: C.muted, margin: '4px 0 0', fontSize: 14 }}>Configure your business info, knowledge base, and Tara behavior</p>
@@ -255,11 +268,11 @@ export default function SettingsPage() {
             background: C.surface,
             border: `1px solid ${C.border}`,
             borderRadius: 16,
-            padding: '24px 28px',
+            padding: isMobile ? '20px 16px' : '24px 28px',
           }}
         >
           <h2 style={{ margin: '0 0 20px', fontSize: 16, fontWeight: 700 }}>Business Information</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 16 }}>
             {[
               { label: 'Business Name', key: 'name' },
               { label: 'Business Phone', key: 'phone' },
@@ -295,7 +308,7 @@ export default function SettingsPage() {
             </label>
 
             {/* After hours message - full width */}
-            <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <label style={{ gridColumn: isMobile ? undefined : '1 / -1', display: 'flex', flexDirection: 'column', gap: 6 }}>
               <span style={{ fontSize: 12, color: C.muted, fontWeight: 500 }}>After-Hours Message</span>
               <textarea
                 value={s.afterHoursMsg ?? ''}
@@ -328,7 +341,7 @@ export default function SettingsPage() {
           background: C.surface,
           border: `1px solid ${C.border}`,
           borderRadius: 16,
-          padding: '24px 28px',
+          padding: isMobile ? '20px 16px' : '24px 28px',
         }}
       >
         <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700 }}>Knowledge Base</h2>
@@ -337,14 +350,14 @@ export default function SettingsPage() {
         </p>
 
         {/* Add new */}
-        <div style={{ display: 'flex', gap: 10, marginBottom: 20 }}>
+        <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 10, marginBottom: 20 }}>
           <input
             type="text"
             placeholder="Add a fact or rule for Tara (e.g. 'We offer free consultations on Tuesdays')"
             value={newKbBody}
             onChange={(e) => setNewKbBody(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void addKbItem(); }}
-            style={{ ...inputStyle(), flex: 1 }}
+            style={{ ...inputStyle(), flex: isMobile ? undefined : 1 }}
           />
           <button
             onClick={() => void addKbItem()}
@@ -353,6 +366,7 @@ export default function SettingsPage() {
               background: C.copper, color: '#0B0D10', border: 'none', borderRadius: 10,
               padding: '10px 20px', fontSize: 14, fontWeight: 700, cursor: 'pointer',
               opacity: addingKb || !newKbBody.trim() ? 0.6 : 1,
+              width: isMobile ? '100%' : undefined,
             }}
           >
             {addingKb ? '...' : 'Add'}
@@ -435,7 +449,7 @@ export default function SettingsPage() {
 
       {/* Agent info */}
       {s.elevenLabsAgentId && (
-        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px 24px' }}>
+        <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: isMobile ? '20px 16px' : '20px 24px' }}>
           <h2 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>ElevenLabs Agent</h2>
           <div style={{ display: 'flex', gap: 24 }}>
             <div>
