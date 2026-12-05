@@ -888,6 +888,19 @@ app.post('/hook/pcs/request-change', requireHookAuth, async (req, res) => {
   }
 });
 
+// ── POST/GET /twiml-forward — Paused mode: forward calls to owner cell ────────
+// Called by Twilio when Tara is paused; query param ?to= sets destination
+app.all('/twiml-forward', (req, res) => {
+  const to = req.query.to || req.body?.to || '';
+  res.set('Content-Type', 'text/xml');
+  if (!to) {
+    res.send('<?xml version="1.0" encoding="UTF-8"?><Response><Say>Tara is currently unavailable. Please call back later.</Say></Response>');
+    return;
+  }
+  res.send(`<?xml version="1.0" encoding="UTF-8"?><Response><Dial callerId="+14047774006" timeout="30">${to}</Dial><Say>Sorry, we could not connect you. Please try calling back.</Say></Response>`);
+});
+
+
 // ── WebSocket server ──────────────────────────────────────────────────────────
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/stream' });
