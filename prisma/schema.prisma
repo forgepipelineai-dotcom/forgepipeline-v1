@@ -38,6 +38,13 @@ model Organization {
   // Owner contact (used to route owner SMS to learning pipeline)
   ownerPhone    String?
 
+  // ElevenLabs / Twilio integration
+  elevenLabsAgentId  String?
+  twilioPhoneSid     String?
+
+  // Business settings
+  avgJobValue        Int?    @default(750)
+
   // Settings
   aiPersona     String? // Custom AI persona name
   responseDelay Int     @default(30) // seconds before AI responds
@@ -414,6 +421,7 @@ enum Role {
 
 enum LeadSource {
   MISSED_CALL
+  INBOUND_CALL
   INBOUND_SMS
   WEB_FORM
   MANUAL
