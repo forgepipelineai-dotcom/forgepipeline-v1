@@ -8,10 +8,14 @@ import { useState, useEffect } from 'react';
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard, exact: true },
   { href: '/dashboard/calls', label: 'Calls', icon: IconPhone },
-  { href: '/dashboard/leads', label: 'Leads', icon: IconLeads },
+  { href: '/dashboard/leads', label: 'Leads & Pipeline', icon: IconLeads },
+  { href: '/dashboard/appointments', label: 'Appointments', icon: IconCalendar },
   { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings },
-  { href: '/dashboard/billing', label: 'Billing', icon: IconBilling },
-  { href: '/dashboard/help', label: 'Help', icon: IconHelp },
+  { href: '/dashboard/analytics', label: 'Analytics & ROI', icon: IconChart },
+  { href: '/dashboard/billing', label: 'Billing & Plan', icon: IconBilling },
+  { href: '/dashboard/integrations', label: 'Integrations', icon: IconLayers },
+  { href: '/dashboard/team', label: 'Team & Notifications', icon: IconUsers },
+  { href: '/dashboard/help', label: 'Help & Onboarding', icon: IconHelp },
 ];
 
 function IconDashboard() {
@@ -28,6 +32,18 @@ function IconSettings() {
 }
 function IconBilling() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h2m4 0h4"/></svg>;
+}
+function IconCalendar() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>;
+}
+function IconChart() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M3 21h18M5 18v-6M11 18V7M17 18V3"/></svg>;
+}
+function IconLayers() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg>;
+}
+function IconUsers() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.87"/></svg>;
 }
 function IconHelp() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>;
