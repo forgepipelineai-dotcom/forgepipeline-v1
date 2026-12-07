@@ -15,10 +15,14 @@ const { Session }                = require('./lib/session');
 
 const TWILIO_ACCOUNT_SID   = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_AUTH_TOKEN    = process.env.TWILIO_AUTH_TOKEN;
-const TELEGRAM_BOT_TOKEN   = process.env.TELEGRAM_BOT_TOKEN || '8473817355:AAElFCElCy9DoAwj5xHQuiitEh2VQzPb6yg';
+const TELEGRAM_BOT_TOKEN   = process.env.TELEGRAM_BOT_TOKEN;  // set in Railway env
 const TELEGRAM_CHAT_ID     = '5995590724';
 const HOOK_SECRET          = 'forgepipeline-hook-2026';
 const TWILIO_FROM_NUMBER   = '+14709703015';
+const PCS_FROM_NUMBER      = '+14047774006';  // PCS 404 number (ElevenLabs + Trevor SMS bridge)
+const PCS_ORG_ID           = 'cmwxb9hqp0000mkhcg134171p';
+const APP_URL_BASE         = process.env.APP_URL || 'https://app.forgepipelineai.com';
+const INTERNAL_SECRET      = process.env.WEBHOOK_SECRET || 'forgepipeline-hook-2026';
 const CAL_BOOKING_URL      = 'https://cal.com/trevorgreen/30min';
 const CAL_API_KEY          = process.env.CAL_API_KEY || 'cal_live_ecaf789f1bb925fda338309e70ab9c7a';
 const CAL_EVENT_TYPE_ID    = 8138799;
@@ -53,6 +57,121 @@ function sendTelegram(text) {
     });
     req.on('error', reject);
     req.write(body);
+    req.end();
+  });
+}
+
+// ── Helper: send Telegram with optional force_reply ────────────────────────────
+function sendTelegramMsg(text, opts = {}) {
+  return new Promise((resolve, reject) => {
+    const payload = { chat_id: TELEGRAM_CHAT_ID, text, parse_mode: 'HTML', ...opts };
+    const body = JSON.stringify(payload);
+    const options = {
+      hostname: 'api.telegram.org',
+      path: `/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch { resolve({ ok: false, raw: d }); } });
+    });
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+// ── PCS SMS bridge state ─────────────────────────────────────────────────────
+// Maps Telegram message_id → { from, contactName, is_new_number, leadId }
+const pcsReplyMap = new Map();
+// Set of phone numbers we have already texted (first-contact tracking)
+const pcsTouchedNumbers = new Set();
+// Store up to 500 entries; evict oldest when full
+function storePcsReply(msgId, data) {
+  if (pcsReplyMap.size >= 500) {
+    const firstKey = pcsReplyMap.keys().next().value;
+    pcsReplyMap.delete(firstKey);
+  }
+  pcsReplyMap.set(msgId, data);
+}
+
+// ── Helper: send SMS from PCS number ─────────────────────────────────────────
+function sendPcsSms(to, body) {
+  return new Promise((resolve, reject) => {
+    const params = new URLSearchParams({
+      To: to,
+      From: PCS_FROM_NUMBER,
+      Body: body,
+    }).toString();
+    const options = {
+      hostname: 'api.twilio.com',
+      path: `/2010-04-01/Accounts/${TWILIO_ACCOUNT_SID}/Messages.json`,
+      method: 'POST',
+      headers: {
+        'Authorization': 'Basic ' + Buffer.from(`${TWILIO_ACCOUNT_SID}:${TWILIO_AUTH_TOKEN}`).toString('base64'),
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Content-Length': Buffer.byteLength(params),
+      },
+    };
+    const req = https.request(options, (res) => {
+      let d = '';
+      res.on('data', c => d += c);
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch { resolve({ status: 'unknown', raw: d }); } });
+    });
+    req.on('error', reject);
+    req.write(params);
+    req.end();
+  });
+}
+
+// ── Helper: log SMS message to portal ────────────────────────────────────────
+function logSmsToPortal(data) {
+  const payload = JSON.stringify(data);
+  const url = new URL('/api/messages', APP_URL_BASE);
+  const opts = {
+    hostname: url.hostname,
+    port: url.port || 443,
+    path: url.pathname,
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${INTERNAL_SECRET}`,
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(payload),
+    },
+  };
+  return new Promise((resolve) => {
+    const req = https.request(opts, (res) => {
+      let d = ''; res.on('data', c => d += c);
+      res.on('end', () => { try { resolve(JSON.parse(d)); } catch { resolve({ raw: d }); } });
+    });
+    req.on('error', (e) => { console.error('[PCS-SMS] portal log error:', e.message); resolve({ error: e.message }); });
+    req.write(payload);
+    req.end();
+  });
+}
+
+// ── Helper: look up PCS lead by phone ────────────────────────────────────────
+function lookupPcsContact(phone) {
+  const enc = encodeURIComponent(phone);
+  const url = new URL(`/api/leads?phone=${enc}&orgId=${PCS_ORG_ID}`, APP_URL_BASE);
+  return new Promise((resolve) => {
+    const opts = {
+      hostname: url.hostname, path: url.pathname + url.search, method: 'GET',
+      headers: { 'Authorization': `Bearer ${INTERNAL_SECRET}` },
+    };
+    const req = https.request(opts, (res) => {
+      let d = ''; res.on('data', c => d += c);
+      res.on('end', () => {
+        try {
+          const data = JSON.parse(d);
+          const lead = Array.isArray(data) ? data[0] : (data.leads?.[0] || data.lead || null);
+          resolve(lead || null);
+        } catch { resolve(null); }
+      });
+    });
+    req.on('error', () => resolve(null));
     req.end();
   });
 }
@@ -455,6 +574,160 @@ app.post('/twiml-demo', (req, res) => {
     </Stream>
   </Connect>
 </Response>`);
+});
+
+// ── POST /hook/pcs-sms — Twilio SMS webhook for PCS 404-777-4006 ───────────────
+app.post('/hook/pcs-sms', async (req, res) => {
+  // Always ack immediately — Twilio needs <15s response
+  res.set('Content-Type', 'text/xml').send('<?xml version="1.0" encoding="UTF-8"?><Response></Response>');
+  try {
+    const from = req.body.From || '';
+    const body = req.body.Body || '';
+    const messageSid = req.body.MessageSid || '';
+    if (!from || !body) return;
+
+    // Look up contact name in portal
+    const lead = await lookupPcsContact(from);
+    const contactName = lead?.name || lead?.firstName
+      ? `${lead.firstName || ''} ${lead.lastName || ''}`.trim()
+      : null;
+    const displayName = contactName || from;
+    const leadId = lead?.id || null;
+    const isNewNumber = !pcsTouchedNumbers.has(from);
+
+    console.log(`[PCS-SMS] inbound from=${from} name=${displayName} new=${isNewNumber} body=${body.slice(0,80)}`);
+
+    // Forward to Trevor Telegram with force_reply so his reply routes back
+    const tgText = `📱 <b>PCS Text — ${displayName}</b>\n${from}\n\n${body}`;
+    const tgResult = await sendTelegramMsg(tgText, {
+      reply_markup: { force_reply: true, selective: false },
+    });
+    const tgMsgId = tgResult?.result?.message_id;
+    if (tgMsgId) storePcsReply(tgMsgId, { from, contactName: displayName, leadId, isNewNumber });
+
+    // Log inbound to portal
+    await logSmsToPortal({
+      organizationId: PCS_ORG_ID,
+      leadId,
+      from,
+      to: PCS_FROM_NUMBER,
+      body,
+      direction: 'INBOUND',
+      twilioSid: messageSid,
+      aiGenerated: false,
+      senderType: 'customer',
+    });
+  } catch (err) {
+    console.error('[PCS-SMS] error:', err.message);
+  }
+});
+
+// ── POST /hook/telegram — Telegram bot webhook (Trevor reply → PCS SMS) ───────
+app.post('/hook/telegram', async (req, res) => {
+  res.json({ ok: true }); // ack immediately
+  try {
+    const update = req.body;
+    const msg = update.message || update.edited_message;
+    if (!msg) return;
+
+    // Only handle messages from Trevor (chat ID must match)
+    if (String(msg.chat?.id) !== String(TELEGRAM_CHAT_ID)) return;
+
+    const text = (msg.text || '').trim();
+    if (!text) return;
+
+    // ── Case 1: Reply to a forwarded PCS SMS ─────────────────────────────────
+    const replyToId = msg.reply_to_message?.message_id;
+    if (replyToId && pcsReplyMap.has(replyToId)) {
+      const { from, contactName, leadId } = pcsReplyMap.get(replyToId);
+      const optOut = !pcsTouchedNumbers.has(from)
+        ? '\n\nReply STOP to unsubscribe from text messages.' : '';
+      pcsTouchedNumbers.add(from);
+      const outBody = text + optOut;
+      const result = await sendPcsSms(from, outBody);
+      console.log(`[PCS-SMS] reply sent to=${from} sid=${result.sid}`);
+      await logSmsToPortal({
+        organizationId: PCS_ORG_ID,
+        leadId,
+        from: PCS_FROM_NUMBER,
+        to: from,
+        body: outBody,
+        direction: 'OUTBOUND',
+        twilioSid: result.sid,
+        aiGenerated: false,
+        senderType: 'owner',
+      });
+      await sendTelegramMsg(`✅ Sent to ${contactName}`);
+      return;
+    }
+
+    // ── Case 2: "text [name or number]: message" new outbound ────────────────
+    const textCmd = text.match(/^text\s+(.+?):\s*(.+)$/i);
+    if (textCmd) {
+      const target = textCmd[1].trim();
+      const outBody = textCmd[2].trim();
+
+      // Resolve phone: if it looks like a number use it; else look up by name
+      let toPhone = null;
+      let contactName = target;
+      let leadId = null;
+
+      if (/^[+\d\s()-]{7,}$/.test(target)) {
+        // Looks like a phone number
+        toPhone = target.replace(/[\s()-]/g, '');
+        if (!toPhone.startsWith('+')) toPhone = '+1' + toPhone;
+        const lead = await lookupPcsContact(toPhone);
+        contactName = lead ? (`${lead.firstName || ''} ${lead.lastName || ''}`.trim() || toPhone) : toPhone;
+        leadId = lead?.id || null;
+      } else {
+        // Try name lookup from portal
+        const encName = encodeURIComponent(target);
+        const url = new URL(`/api/leads?name=${encName}&orgId=${PCS_ORG_ID}`, APP_URL_BASE);
+        const lead = await new Promise((resolve) => {
+          const req = https.request(
+            { hostname: url.hostname, path: url.pathname + url.search, method: 'GET',
+              headers: { 'Authorization': `Bearer ${INTERNAL_SECRET}` } },
+            (res) => {
+              let d = ''; res.on('data', c => d += c);
+              res.on('end', () => { try { const data = JSON.parse(d); resolve(Array.isArray(data) ? data[0] : (data.leads?.[0] || null)); } catch { resolve(null); } });
+            }
+          ).on('error', () => resolve(null)).end();
+        });
+        if (!lead?.phone) {
+          await sendTelegramMsg(`❌ No PCS contact found for "${target}". Use a phone number or exact name.`);
+          return;
+        }
+        toPhone = lead.phone;
+        contactName = `${lead.firstName || ''} ${lead.lastName || ''}`.trim() || toPhone;
+        leadId = lead.id;
+      }
+
+      const optOut = !pcsTouchedNumbers.has(toPhone)
+        ? '\n\nReply STOP to unsubscribe from text messages.' : '';
+      pcsTouchedNumbers.add(toPhone);
+      const finalBody = outBody + optOut;
+      const result = await sendPcsSms(toPhone, finalBody);
+      console.log(`[PCS-SMS] new outbound to=${toPhone} sid=${result.sid}`);
+      await logSmsToPortal({
+        organizationId: PCS_ORG_ID,
+        leadId,
+        from: PCS_FROM_NUMBER,
+        to: toPhone,
+        body: finalBody,
+        direction: 'OUTBOUND',
+        twilioSid: result.sid,
+        aiGenerated: false,
+        senderType: 'owner',
+      });
+      await sendTelegramMsg(`✅ Sent to ${contactName} (${toPhone})`);
+      return;
+    }
+
+    // ── Unrecognized message — show help ─────────────────────────────────────
+    await sendTelegramMsg(`ℹ️ Commands:\n• Reply to a forwarded message to send SMS back to that contact\n• <code>text [name or +1number]: message text</code> — new outbound SMS`);
+  } catch (err) {
+    console.error('[TG-HOOK] error:', err.message);
+  }
 });
 
 // ── POST /hook/pcs-lead — ElevenLabs post-call webhook for PCS ─────────────────

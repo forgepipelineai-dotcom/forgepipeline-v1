@@ -8,6 +8,7 @@ import { useState, useEffect } from 'react';
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard, exact: true },
   { href: '/dashboard/calls', label: 'Calls', icon: IconPhone },
+  { href: '/dashboard/messages', label: 'Messages', icon: IconMessages },
   { href: '/dashboard/leads', label: 'Leads & Pipeline', icon: IconLeads },
   { href: '/dashboard/appointments', label: 'Appointments', icon: IconCalendar },
   { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings },
@@ -20,6 +21,9 @@ const NAV = [
 
 function IconDashboard() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>;
+}
+function IconMessages() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>;
 }
 function IconPhone() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M5.5 4h3l1.5 4-2 1.5c1 2 3 4 5 5L14.5 12l4 1.5v3c0 1-1 2-2 2C7 20 4 7 4 5.5 4 4.5 5 4 5.5 4z"/></svg>;
