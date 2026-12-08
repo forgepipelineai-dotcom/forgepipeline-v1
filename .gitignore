@@ -35,3 +35,6 @@ Thumbs.db
 *.tsbuildinfo
 next-env.d.ts
 docs/
+.env.local.prod
+.env*
+vercel.json

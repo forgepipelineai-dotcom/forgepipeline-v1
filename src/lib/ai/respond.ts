@@ -3,6 +3,7 @@
 
 import OpenAI from 'openai';
 import type { AIResponseConfig, Industry } from '@/types';
+import { loadApprovedRulesForPrompt } from '@/lib/ai/knowledge';
 
 // Lazy initialization to avoid build-time errors when env vars aren't set
 let _openai: OpenAI | null = null;
@@ -34,6 +35,7 @@ export interface GenerateResponseInput {
   context?: 'missed_call' | 'inbound_sms' | 'follow_up';
   previousMessages?: Array<{ role: 'user' | 'assistant'; content: string }>;
   incomingMessage?: string;
+  organizationId?: string; // used to load approved KnowledgeItems
 }
 
 export interface GenerateResponseOutput {
@@ -53,11 +55,32 @@ export async function generateAIResponse(
     context = 'missed_call',
     previousMessages = [],
     incomingMessage,
+    organizationId,
   } = input;
 
   const industryContext = INDUSTRY_CONTEXTS[config.industry] || INDUSTRY_CONTEXTS.other;
   const personaName = config.personaName || 'Alex';
   const businessName = config.businessName;
+
+  // Load owner-approved business rules for this org
+  let rulesBlock = '';
+  if (organizationId) {
+    try {
+      const ruleSet = await loadApprovedRulesForPrompt(organizationId);
+      if (ruleSet.hasRules) {
+        rulesBlock = `\n\n${ruleSet.promptBlock}`;
+      }
+    } catch {
+      // non-fatal: proceed without rules
+    }
+  }
+
+  // Pricing/follow-up guideline — neutral wording for all orgs.
+  // "Free estimate" is NEVER the default; pricing language comes only from approved KnowledgeItems.
+  // Rule: tell the AI what TO say (positive framing) so it does not fill the gap with invented offers.
+  const estimateGuideline = rulesBlock.length > 0
+    ? '- For ANY question about pricing, estimates, or cost: state only the specific approved facts in BUSINESS RULES below, then offer a callback. Do not answer yes or no to \'do you offer free estimates\' — just state the approved price.'
+    : '- If a customer asks about pricing, estimates, or cost: say you will have someone follow up with details. Never say \'free estimate\' or commit to any price. Offer to call them back.';
 
   const systemPrompt = `You are ${personaName}, an AI assistant for ${businessName}, a ${industryContext}.
 
@@ -67,11 +90,11 @@ Guidelines:
 - Be ${config.responseStyle === 'professional' ? 'professional and helpful' : config.responseStyle === 'friendly' ? 'warm, friendly, and approachable' : 'direct and concise'}
 - Keep responses SHORT (2-3 sentences max for SMS)
 - Always acknowledge the reason they contacted us
-- Offer to help schedule a FREE estimate or callback
+${estimateGuideline}
 - ${config.includeBookingLink && config.bookingLink ? `Include the booking link: ${config.bookingLink}` : 'Ask for a good time to call them back'}
 - Never make up prices or timelines
 - If they have an emergency (burst pipe, no heat in winter, roof leak), prioritize urgency
-${config.customInstructions ? `\nCustom instructions: ${config.customInstructions}` : ''}
+${config.customInstructions ? `\nCustom instructions: ${config.customInstructions}` : ''}${rulesBlock}
 
 Business: ${businessName}
 Service: ${industryContext}

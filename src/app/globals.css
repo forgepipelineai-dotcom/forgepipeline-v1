@@ -2,6 +2,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ForgePipeline AI brand tokens — used by dashboard CSS module */
+:root {
+  --fp-bg: #0B1321;
+  --fp-card: #152033;
+  --fp-copper: #B87333;
+  --fp-text: #fff;
+  --fp-muted: #8a9bb0;
+  --fp-border: #3a4d63;
+  --fp-green: #22c55e;
+  --fp-red: #fb7185;
+  --fp-amber: #fbbf24;
+  --fp-indigo: #a5b4fc;
+}
+
 @layer base {
   :root {
     --background: 0 0% 3%;
@@ -31,6 +45,24 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Accessibility: ensure links in body text are distinguishable by more than color */
+@layer base {
+  /* Body-text anchors get underline so color-blind users can identify them */
+  p a, li a, td a {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* Preserve no-underline for nav/button-style links */
+  nav a, .no-underline {
+    text-decoration: none;
+  }
+  /* Focus ring — visible on all interactive elements */
+  :focus-visible {
+    outline: 2px solid #4ade80;
+    outline-offset: 2px;
   }
 }
 

@@ -1,199 +1,447 @@
-// ForgePipeline AI - Main Dashboard
+// ForgePipeline AI — Dashboard Page
+// Real data from ElevenLabs + Prisma DB. No hardcoded samples.
 'use client';
 
 import { useEffect, useState } from 'react';
-import type { DashboardMetrics, LeadWithActivity } from '@/types';
 
-// Metric Card Component
+// ── Types ─────────────────────────────────────────────────────────────────────
+interface DashboardData {
+  callsToday: number;
+  leadsToday: number;
+  estRevenue: number;
+  taraLive: boolean;
+  pipelineSnapshot: { stage: string; count: number }[];
+  agentId: string | null;
+  org: {
+    name: string;
+    plan: string;
+    planStatus: string;
+    trialEndsAt: string | null;
+    avgJobValue: number;
+  };
+}
+
+interface RecentCall {
+  id: string;
+  callerPhone: string | null;
+  startTime: string;
+  durationSecs: number;
+  outcome: string;
+  summaryTitle: string | null;
+}
+
+// ── Design tokens ─────────────────────────────────────────────────────────────
+const C = {
+  bg: '#0B0D10',
+  surface: '#13161C',
+  border: '#1E2229',
+  copper: '#B87333',
+  text: '#F9FAFB',
+  muted: '#6B7280',
+  green: '#10B981',
+  amber: '#F59E0B',
+};
+
+// ── Helper components ─────────────────────────────────────────────────────────
 function MetricCard({
-  title,
+  label,
   value,
-  subtitle,
-  trend,
-  color = 'green',
+  sub,
+  highlight,
 }: {
-  title: string;
+  label: string;
   value: string | number;
-  subtitle?: string;
-  trend?: string;
-  color?: 'green' | 'white' | 'red' | 'yellow';
+  sub?: string;
+  highlight?: boolean;
 }) {
-  const colorMap = {
-    green: 'text-green-400',
-    white: 'text-white',
-    red: 'text-red-400',
-    yellow: 'text-yellow-400',
-  };
   return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
-      <p className="text-xs text-zinc-500 uppercase tracking-widest mb-1">{title}</p>
-      <p className={`text-3xl font-black ${colorMap[color]}`}>{value}</p>
-      {subtitle && <p className="text-xs text-zinc-600 mt-1">{subtitle}</p>}
-      {trend && <p className="text-xs text-green-500 mt-1">{trend}</p>}
+    <div
+      style={{
+        background: C.surface,
+        border: `1px solid ${highlight ? C.copper : C.border}`,
+        borderRadius: 16,
+        padding: '20px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 6,
+      }}
+    >
+      <div style={{ fontSize: 12, color: C.muted, fontWeight: 500, letterSpacing: '0.04em', textTransform: 'uppercase' }}>
+        {label}
+      </div>
+      <div style={{ fontSize: 36, fontWeight: 800, color: highlight ? C.copper : C.text, lineHeight: 1 }}>
+        {value}
+      </div>
+      {sub && <div style={{ fontSize: 12, color: C.muted }}>{sub}</div>}
     </div>
   );
 }
 
-// Recent Lead Row
-function LeadRow({ lead }: { lead: LeadWithActivity }) {
-  const statusColors: Record<string, string> = {
-    NEW: 'bg-blue-500/20 text-blue-400',
-    CONTACTED: 'bg-yellow-500/20 text-yellow-400',
-    QUALIFIED: 'bg-purple-500/20 text-purple-400',
-    CLOSED_WON: 'bg-green-500/20 text-green-400',
-    CLOSED_LOST: 'bg-red-500/20 text-red-400',
-  };
+function StatusPill({ live }: { live: boolean }) {
   return (
-    <div className="flex items-center justify-between py-3 border-b border-zinc-800 last:border-0">
-      <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center text-green-400 text-xs font-bold">
-          {lead.name?.[0] || lead.phone.slice(-2)}
-        </div>
-        <div>
-          <p className="text-sm font-medium text-white">{lead.name || lead.phone}</p>
-          <p className="text-xs text-zinc-500">{lead.source.replace('_', ' ')} · {lead.jobType || 'General inquiry'}</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-3">
-        {lead.aiResponded && (
-          <span className="text-xs bg-green-500/10 text-green-400 border border-green-500/20 rounded px-2 py-0.5">
-            AI ✓
-          </span>
-        )}
-        <span className={`text-xs rounded-full px-2 py-0.5 ${statusColors[lead.status] || 'bg-zinc-700 text-zinc-400'}`}>
-          {lead.status}
-        </span>
-        {lead.estimatedValue && (
-          <span className="text-sm font-bold text-white">${lead.estimatedValue.toLocaleString()}</span>
-        )}
-      </div>
-    </div>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '4px 12px',
+        borderRadius: 20,
+        fontSize: 12,
+        fontWeight: 600,
+        background: live ? '#064E3B' : '#451A03',
+        color: live ? C.green : C.amber,
+        border: `1px solid ${live ? C.green : C.amber}`,
+      }}
+    >
+      <span
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: '50%',
+          background: live ? C.green : C.amber,
+        }}
+      />
+      {live ? 'Tara Live' : 'Tara Paused'}
+    </span>
   );
 }
 
+function OutcomePill({ outcome }: { outcome: string }) {
+  const map: Record<string, { bg: string; color: string }> = {
+    Booked: { bg: '#064E3B', color: '#10B981' },
+    Qualified: { bg: '#1E3A5F', color: '#60A5FA' },
+    Connected: { bg: '#1E3A5F', color: '#60A5FA' },
+    'No Answer': { bg: '#1F2937', color: '#9CA3AF' },
+    Ended: { bg: '#1F2937', color: '#9CA3AF' },
+  };
+  const s = map[outcome] ?? { bg: '#1F2937', color: '#9CA3AF' };
+  return (
+    <span style={{ padding: '2px 10px', borderRadius: 12, fontSize: 12, fontWeight: 600, background: s.bg, color: s.color }}>
+      {outcome}
+    </span>
+  );
+}
+
+function fmt(secs: number) {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function fmtTime(iso: string) {
+  return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      style={{
+        width: 44,
+        height: 24,
+        borderRadius: 12,
+        background: checked ? C.green : '#374151',
+        border: 'none',
+        cursor: 'pointer',
+        position: 'relative',
+        transition: 'background 0.2s',
+        padding: 0,
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: 3,
+          left: checked ? 23 : 3,
+          width: 18,
+          height: 18,
+          borderRadius: '50%',
+          background: '#fff',
+          transition: 'left 0.2s',
+        }}
+      />
+    </button>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────────────────────
 export default function DashboardPage() {
-  const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
-  const [leads, setLeads] = useState<LeadWithActivity[]>([]);
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [calls, setCalls] = useState<RecentCall[]>([]);
   const [loading, setLoading] = useState(true);
+  const [togglingTara, setTogglingTara] = useState(false);
+  const [taraLive, setTaraLive] = useState(true);
 
   useEffect(() => {
-    async function loadDashboard() {
+    async function load() {
       try {
-        const [metricsRes, leadsRes] = await Promise.all([
-          fetch('/api/dashboard/metrics'),
-          fetch('/api/leads?limit=10&sortBy=createdAt&sortOrder=desc'),
+        const [dRes, cRes] = await Promise.all([
+          fetch('/api/dashboard'),
+          fetch('/api/calls?pageSize=5'),
         ]);
-        const metricsData = await metricsRes.json();
-        const leadsData = await leadsRes.json();
-        setMetrics(metricsData.metrics);
-        setLeads(leadsData.leads || []);
-      } catch (err) {
-        console.error('Dashboard load error:', err);
+        if (dRes.status === 401) {
+          window.location.href = '/auth/login?callbackUrl=/dashboard';
+          return;
+        }
+        const dData = (await dRes.json()) as DashboardData;
+        const cData = (await cRes.json()) as { calls: RecentCall[] };
+        setData(dData);
+        setTaraLive(dData.taraLive);
+        setCalls(cData.calls ?? []);
+      } catch {
+        // silent
       } finally {
         setLoading(false);
       }
     }
-    loadDashboard();
+    void load();
   }, []);
+
+  async function handleTaraToggle(live: boolean) {
+    setTaraLive(live);
+    setTogglingTara(true);
+    try {
+      await fetch('/api/tara/status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ live }),
+      });
+    } catch {
+      // revert on error
+      setTaraLive(!live);
+    } finally {
+      setTogglingTara(false);
+    }
+  }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="w-6 h-6 border-2 border-green-400 border-t-transparent rounded-full animate-spin" />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 300 }}>
+        <div
+          style={{
+            width: 28,
+            height: 28,
+            border: `2px solid ${C.copper}`,
+            borderTopColor: 'transparent',
+            borderRadius: '50%',
+            animation: 'spin 0.8s linear infinite',
+          }}
+        />
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
       </div>
     );
   }
 
+  const d = data;
+  const trialDaysLeft = d?.org.trialEndsAt
+    ? Math.max(0, Math.ceil((new Date(d.org.trialEndsAt).getTime() - Date.now()) / 86400000))
+    : null;
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-black text-white">Pipeline Overview</h1>
-        <p className="text-zinc-500 text-sm mt-1">Live AI activity — updated in real time</p>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 1200 }}>
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <MetricCard
-          title="New Leads Today"
-          value={metrics?.newLeadsToday ?? 0}
-          subtitle="since midnight"
-          color="green"
-        />
-        <MetricCard
-          title="Missed Calls"
-          value={metrics?.missedCallsToday ?? 0}
-          subtitle="AI responded to all"
-          color="white"
-        />
-        <MetricCard
-          title="AI Response Rate"
-          value={`${metrics?.responseRate ?? 0}%`}
-          subtitle="of missed calls texted back"
-          trend="↑ vs last week"
-          color="green"
-        />
-        <MetricCard
-          title="Pipeline Value"
-          value={`$${((metrics?.pipelineValue ?? 0) / 1000).toFixed(0)}k`}
-          subtitle="open opportunities"
-          color="white"
-        />
-      </div>
-
-      {/* Secondary Metrics */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-        <MetricCard
-          title="Avg Response Time"
-          value={`${metrics?.avgResponseTime ?? 0}s`}
-          subtitle="AI fires in under 60s"
-          color="green"
-        />
-        <MetricCard
-          title="AI Texts Sent"
-          value={metrics?.aiResponsesToday ?? 0}
-          subtitle="today"
-          color="white"
-        />
-        <MetricCard
-          title="Revenue This Month"
-          value={`$${((metrics?.revenueThisMonth ?? 0) / 1000).toFixed(1)}k`}
-          subtitle="closed deals"
-          color="green"
-        />
-      </div>
-
-      {/* Recent Leads */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-bold text-white">Recent Leads</h2>
-          <a href="/dashboard/leads" className="text-xs text-green-400 hover:underline">
-            View all →
+      {/* Trial banner */}
+      {d?.org.planStatus === 'TRIAL' && trialDaysLeft !== null && (
+        <div
+          style={{
+            background: '#451A03',
+            border: `1px solid ${C.amber}`,
+            borderRadius: 12,
+            padding: '12px 20px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+          }}
+        >
+          <span style={{ color: C.amber, fontSize: 14 }}>
+            ⏳ Trial ends in <strong>{trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''}</strong>
+          </span>
+          <a href="/dashboard/billing" style={{ color: C.copper, fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
+            Upgrade now →
           </a>
         </div>
-        {leads.length === 0 ? (
-          <p className="text-zinc-600 text-sm text-center py-8">
-            No leads yet. Once your Twilio number is configured, missed calls will appear here automatically.
+      )}
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 style={{ fontSize: 24, fontWeight: 800, margin: 0 }}>
+            {d?.org.name ?? 'Dashboard'}
+          </h1>
+          <p style={{ color: C.muted, margin: '4px 0 0', fontSize: 14 }}>
+            Your AI call command center — live data
           </p>
-        ) : (
-          leads.map((lead) => <LeadRow key={lead.id} lead={lead} />)
-        )}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <StatusPill live={taraLive} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 13, color: C.muted }}>Tara</span>
+            <ToggleSwitch
+              checked={taraLive}
+              onChange={handleTaraToggle}
+            />
+            {togglingTara && <span style={{ fontSize: 11, color: C.muted }}>Updating…</span>}
+          </div>
+        </div>
       </div>
 
-      {/* System Status */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5">
-        <h2 className="font-bold text-white mb-3">System Status</h2>
-        <div className="grid grid-cols-3 gap-4">
-          {[
-            { label: 'AI Engine', status: 'active' },
-            { label: 'Twilio Webhook', status: 'active' },
-            { label: 'GHL Sync', status: 'pending' },
-          ].map((s) => (
-            <div key={s.label} className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${s.status === 'active' ? 'bg-green-400' : 'bg-yellow-400'}`} />
-              <span className="text-sm text-zinc-400">{s.label}</span>
+      {/* Metrics row */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+        <MetricCard
+          label="Calls Today"
+          value={d?.callsToday ?? 0}
+          sub="via ElevenLabs / Tara"
+        />
+        <MetricCard
+          label="Leads Captured Today"
+          value={d?.leadsToday ?? 0}
+          sub="since midnight"
+        />
+        <MetricCard
+          label="Est. Revenue Recovered"
+          value={`$${((d?.estRevenue ?? 0)).toLocaleString()}`}
+          sub={`Based on $${d?.org.avgJobValue ?? 750} avg job value`}
+          highlight
+        />
+        <MetricCard
+          label="Tara Status"
+          value={taraLive ? 'Live' : 'Paused'}
+          sub={taraLive ? 'Answering calls' : 'Forwarding calls'}
+          highlight={taraLive}
+        />
+      </div>
+
+      {/* Est. revenue tooltip note */}
+      <p style={{ fontSize: 12, color: C.muted, marginTop: -12 }}>
+        ℹ️ <em>Est. revenue recovered</em> is estimated based on your average job value setting.
+        <a href="/dashboard/settings" style={{ color: C.copper, marginLeft: 6, textDecoration: 'none' }}>
+          Update avg job value →
+        </a>
+      </p>
+
+      {/* Two-column lower section */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 20, alignItems: 'start' }}>
+
+        {/* Recent calls table */}
+        <div
+          style={{
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            overflow: 'hidden',
+          }}
+        >
+          <div style={{ padding: '20px 24px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Recent Calls</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: C.muted }}>Last 5 calls via Tara</p>
             </div>
-          ))}
+            <a href="/dashboard/calls" style={{ fontSize: 13, color: C.copper, textDecoration: 'none', fontWeight: 600 }}>
+              View all →
+            </a>
+          </div>
+
+          {calls.length === 0 ? (
+            <div style={{ padding: '32px 24px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
+              No calls yet. Once Tara starts answering, calls will appear here.
+            </div>
+          ) : (
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                <thead>
+                  <tr>
+                    {['Caller', 'Time', 'Duration', 'Outcome'].map((h) => (
+                      <th
+                        key={h}
+                        style={{
+                          padding: '8px 24px',
+                          textAlign: 'left',
+                          color: C.muted,
+                          fontWeight: 500,
+                          fontSize: 12,
+                          borderTop: `1px solid ${C.border}`,
+                          borderBottom: `1px solid ${C.border}`,
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {calls.map((call) => (
+                    <tr
+                      key={call.id}
+                      style={{ borderBottom: `1px solid ${C.border}` }}
+                    >
+                      <td style={{ padding: '14px 24px', color: C.text }}>
+                        {call.callerPhone ?? 'Unknown'}
+                      </td>
+                      <td style={{ padding: '14px 24px', color: C.muted, whiteSpace: 'nowrap' }}>
+                        {fmtTime(call.startTime)}
+                      </td>
+                      <td style={{ padding: '14px 24px', color: C.muted }}>
+                        {fmt(call.durationSecs)}
+                      </td>
+                      <td style={{ padding: '14px 24px' }}>
+                        <OutcomePill outcome={call.outcome} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* Pipeline snapshot */}
+        <div
+          style={{
+            background: C.surface,
+            border: `1px solid ${C.border}`,
+            borderRadius: 16,
+            padding: '20px 24px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Pipeline</h2>
+              <p style={{ margin: '4px 0 0', fontSize: 13, color: C.muted }}>Leads by stage</p>
+            </div>
+            <a href="/dashboard/leads" style={{ fontSize: 13, color: C.copper, textDecoration: 'none', fontWeight: 600 }}>
+              View →
+            </a>
+          </div>
+
+          {(!d?.pipelineSnapshot || d.pipelineSnapshot.length === 0) ? (
+            <p style={{ color: C.muted, fontSize: 13, margin: 0 }}>No leads yet.</p>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {d.pipelineSnapshot.map((s) => (
+                <div key={s.stage} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: 13, color: C.text, textTransform: 'capitalize' }}>
+                    {s.stage.replace(/_/g, ' ')}
+                  </span>
+                  <span
+                    style={{
+                      background: '#1E2229',
+                      borderRadius: 20,
+                      padding: '2px 10px',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      color: C.muted,
+                    }}
+                  >
+                    {s.count}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

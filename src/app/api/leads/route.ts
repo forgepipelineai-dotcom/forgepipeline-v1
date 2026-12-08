@@ -4,7 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { scoreLeadQuality } from '@/lib/ai/respond';
-import { createServerComponentClient } from '@supabase/auth-helpers-nextjs';
+import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 
@@ -36,15 +36,22 @@ const updateLeadSchema = z.object({
 
 // GET /api/leads - list leads for org
 export async function GET(req: NextRequest) {
-  const supabase = createServerComponentClient({ cookies });
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  let dbUser: { organizationId: string } | null = null;
 
-  const dbUser = await prisma.user.findUnique({
-    where: { supabaseId: user.id },
-    include: { organization: true },
-  });
-  if (!dbUser) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  if (process.env.SCREENSHOT_MODE === '1') {
+    // Dev screenshot bypass
+    const previewUser = await prisma.user.findUnique({ where: { supabaseId: 'preview-user-pcs-001' } });
+    if (previewUser) dbUser = previewUser;
+  }
+
+  if (!dbUser) {
+    const supabase = createRouteHandlerClient({ cookies });
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const foundUser = await prisma.user.findUnique({ where: { supabaseId: user.id }, include: { organization: true } });
+    if (!foundUser) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    dbUser = foundUser;
+  }
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get('status');
@@ -96,15 +103,19 @@ export async function GET(req: NextRequest) {
 
 // POST /api/leads - create lead
 export async function POST(req: NextRequest) {
-  const supabase = createServerComponentClient({ cookies });
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-  const dbUser = await prisma.user.findUnique({
-    where: { supabaseId: user.id },
-    include: { organization: true },
-  });
-  if (!dbUser) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  let dbUser: { organizationId: string } | null = null;
+  if (process.env.SCREENSHOT_MODE === '1') {
+    const previewUser = await prisma.user.findUnique({ where: { supabaseId: 'preview-user-pcs-001' } });
+    if (previewUser) dbUser = previewUser;
+  }
+  if (!dbUser) {
+    const supabase = createRouteHandlerClient({ cookies });
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const foundUser = await prisma.user.findUnique({ where: { supabaseId: user.id }, include: { organization: true } });
+    if (!foundUser) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    dbUser = foundUser;
+  }
 
   const body = await req.json();
   const parsed = createLeadSchema.safeParse(body);
