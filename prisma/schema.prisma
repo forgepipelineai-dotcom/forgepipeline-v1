@@ -38,6 +38,12 @@ model Organization {
   // Owner contact (used to route owner SMS to learning pipeline)
   ownerPhone    String?
 
+  // Voice usage metering (Founding 10 — 500 min/mo cap, $0.25/min overage)
+  voiceMinuteCap        Int       @default(500)
+  voiceMinutesUsed      Int       @default(0)
+  voiceUsagePeriodStart DateTime?
+  voiceAlertSent        Boolean   @default(false)
+
   // ElevenLabs / Twilio integration
   elevenLabsAgentId  String?
   twilioPhoneSid     String?

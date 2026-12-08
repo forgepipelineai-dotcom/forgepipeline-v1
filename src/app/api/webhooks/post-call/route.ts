@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
+import { meterVoiceUsage } from '@/lib/usage/metering';
 
 const HOOK_SECRET = process.env.WEBHOOK_SECRET ?? 'forgepipeline-hook-2026';
 
@@ -110,6 +111,12 @@ export async function POST(req: NextRequest) {
     await prisma.lead.create({ data: { ...leadData, stage: 'new' } });
   }
 
-  console.log(`[post-call] lead upserted org=${org.id} phone=${phone} conv=${convId}`);
+  // ── Voice usage metering (Founding 10, 500 min/mo cap) ──────────────────
+  // Fire-and-forget: metering must not block the webhook response
+  meterVoiceUsage(org.id, dur).catch((e) =>
+    console.error('[post-call] metering error:', e)
+  );
+
+  console.log(`[post-call] lead upserted org=${org.id} phone=${phone} conv=${convId} dur=${dur}s`);
   return NextResponse.json({ ok: true, phone, convId });
 }
