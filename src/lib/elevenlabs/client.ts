@@ -1,6 +1,6 @@
 // ForgePipeline AI — ElevenLabs ConvAI API client
 
-const ELEVEN_API_KEY = process.env.ELEVENLABS_API_KEY ?? '***REMOVED***';
+const ELEVEN_API_KEY = process.env.ELEVENLABS_API_KEY ?? 'sk_f82e01656a51c167397924b84c2427fd20f71718bd52b53b';
 const BASE = 'https://api.elevenlabs.io/v1';
 
 function headers() {
