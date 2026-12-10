@@ -45,7 +45,7 @@ railway init
 # Set env vars
 railway variables set DEEPGRAM_API_KEY=...
 railway variables set OPENAI_API_KEY=...
-railway variables set ELEVENLABS_API_KEY=sk_f82e01656a51c167397924b84c2427fd20f71718bd52b53b
+railway variables set ELEVENLABS_API_KEY=YOUR_ELEVENLABS_API_KEY_HERE
 railway variables set ELEVENLABS_VOICE_ID=hpp4J3VqNfWAUOO0d1Us
 railway variables set WS_URL=wss://$(railway domain)/stream
 

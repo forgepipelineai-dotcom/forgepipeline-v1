@@ -221,7 +221,7 @@ function placeElevenLabsCall(agentId, toNumber, dynamicVars) {
       path: '/v1/convai/twilio/outbound-call',
       method: 'POST',
       headers: {
-        'xi-api-key': process.env.ELEVENLABS_API_KEY || 'sk_f82e01656a51c167397924b84c2427fd20f71718bd52b53b',
+        'xi-api-key': process.env.ELEVENLABS_API_KEY || 'YOUR_ELEVENLABS_API_KEY_HERE',
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(body),
       },
