@@ -1768,10 +1768,11 @@ app.post('/api/demo-event', async (req, res) => {
   res.json({ ok: true, event });
 });
 
-// GET /api/demo-events  — view log (simple auth)
+// GET /api/demo-events  — view log (header auth: x-admin-secret)
 app.get('/api/demo-events', (req, res) => {
   res.set('Access-Control-Allow-Origin', '*');
-  if (req.query.secret !== 'forgepipeline-hook-2026') return res.status(401).json({ok:false});
+  const secret = req.headers['x-admin-secret'] || req.query.secret;
+  if (secret !== (process.env.WEBHOOK_SECRET || 'forgepipeline-hook-2026')) return res.status(401).json({ok:false});
   res.json({ ok: true, count: demoEventLog.length, events: demoEventLog.slice(-200) });
 });
 
