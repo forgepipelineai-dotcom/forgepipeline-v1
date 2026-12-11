@@ -1652,7 +1652,7 @@ server.listen(PORT, () => {
 const DEMO_AGENT_ID_V2 = 'agent_0101m9hfh15jef9sb4b3x4qwjcfk';
 const DEMO_TARA_CHAT_ID = '5995590724';  // Trevor
 const GHL_API_KEY_DEMO = process.env.GHL_API_KEY_DEMO || process.env.GHL_API_KEY || 'pit-1e4d8574-261b-4568-85b1-30af57f98559';
-const GHL_LOC_ID = process.env.GHL_LOCATION_ID || '4FFkmXsLGiGtsF4yRlT4';
+const GHL_LOC_ID = process.env.GHL_LOCATION_ID || 'UGYrGVYl23V0VDIwrWe9';
 const EL_API_KEY_DEMO = process.env.ELEVENLABS_API_KEY;
 
 // In-memory event log (also logged to console for Railway logs)
