@@ -1709,7 +1709,17 @@ async function createGhlContact(data) {
     };
     const req = https.request(opts, res => {
       let d=''; res.on('data',c=>d+=c);
-      res.on('end',()=>{ try{resolve(JSON.parse(d))}catch{resolve({ok:false})} });
+      res.on('end',()=>{
+        try{
+          const parsed=JSON.parse(d);
+          // 400 duplicate = key works, existing contact — treat as soft success
+          if(parsed.statusCode===400&&parsed.message&&parsed.message.includes('duplicated')){
+            resolve({ok:true,duplicate:true,existingId:parsed.meta?.contactId});
+          } else {
+            resolve(parsed);
+          }
+        }catch{resolve({ok:false})}
+      });
     });
     req.on('error', e => resolve({ok:false, err:e.message}));
     req.write(body); req.end();
