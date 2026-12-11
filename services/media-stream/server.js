@@ -598,10 +598,17 @@ app.post('/hook/pcs-sms', async (req, res) => {
     console.log(`[PCS-SMS] inbound from=${from} name=${displayName} new=${isNewNumber} body=${body.slice(0,80)}`);
 
     // Forward to Trevor Telegram with force_reply so his reply routes back
-    const tgText = `📱 <b>PCS Text — ${displayName}</b>\n${from}\n\n${body}`;
-    const tgResult = await sendTelegramMsg(tgText, {
-      reply_markup: { force_reply: true, selective: false },
-    });
+    const tgText = `PCS Text - ${displayName}\n${from}\n\n${body}`;
+    console.log(`[PCS-SMS] sending TG msg token_set=${!!TELEGRAM_BOT_TOKEN} chat=${TELEGRAM_CHAT_ID}`);
+    let tgResult;
+    try {
+      tgResult = await sendTelegramMsg(tgText, {
+        reply_markup: { force_reply: true, selective: false },
+      });
+      console.log(`[PCS-SMS] TG result ok=${tgResult?.ok} msg_id=${tgResult?.result?.message_id} err=${tgResult?.description || 'none'}`);
+    } catch (tgErr) {
+      console.error(`[PCS-SMS] TG send threw:`, tgErr.message);
+    }
     const tgMsgId = tgResult?.result?.message_id;
     if (tgMsgId) storePcsReply(tgMsgId, { from, contactName: displayName, leadId, isNewNumber });
 
@@ -1637,4 +1644,191 @@ server.listen(PORT, () => {
   console.log(`TwiML test:     POST /twiml-test (recording enabled)`);
   console.log(`WebSocket:      wss://<host>/stream`);
   preloadGreeting();
+});
+
+// ============================================================
+// TARA DEMO API ROUTES
+// ============================================================
+const DEMO_AGENT_ID = 'agent_0101m9hfh15jef9sb4b3x4qwjcfk';
+const DEMO_TARA_CHAT_ID = '5995590724';  // Trevor
+const GHL_API_KEY_DEMO = process.env.GHL_API_KEY || 'pit-1e4d8574-261b-4568-85b1-30af57f98559';
+const GHL_LOC_ID = process.env.GHL_LOCATION_ID || '4FFkmXsLGiGtsF4yRlT4';
+const EL_API_KEY_DEMO = process.env.ELEVENLABS_API_KEY;
+
+// In-memory event log (also logged to console for Railway logs)
+const demoEventLog = [];
+
+// Trade → business name map for Telegram messages
+const TRADE_NAMES = {
+  tax:'Tax Pros', roof:'Roofing', hvac:'HVAC', plumb:'Plumbing',
+  elec:'Electrical', pest:'Pest Control', tree:'Tree Service',
+  ins:'Insurance', water:'Water Restoration', prop:'Property Mgmt'
+};
+
+// Visitor open deduplication (once per IP per day)
+const openedToday = new Map();
+
+function demoTelegram(text) {
+  return new Promise((resolve) => {
+    const body = JSON.stringify({ chat_id: DEMO_TARA_CHAT_ID, text, parse_mode:'HTML' });
+    const opts = {
+      hostname:'api.telegram.org',
+      path:`/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
+      method:'POST',
+      headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}
+    };
+    const req = https.request(opts, res => {
+      let d=''; res.on('data',c=>d+=c);
+      res.on('end',()=>{ try{resolve(JSON.parse(d))}catch{resolve({ok:false})} });
+    });
+    req.on('error', e => resolve({ok:false, err:e.message}));
+    req.write(body); req.end();
+  });
+}
+
+async function createGhlContact(data) {
+  return new Promise((resolve) => {
+    const body = JSON.stringify({
+      firstName: (data.name||'').split(' ')[0] || 'Demo',
+      lastName: (data.name||'').split(' ').slice(1).join(' ') || 'Lead',
+      phone: data.phone || '',
+      companyName: data.business || '',
+      locationId: GHL_LOC_ID,
+      tags: ['TARA Founding Reserve', data.trade || 'demo']
+    });
+    const opts = {
+      hostname:'services.leadconnectorhq.com',
+      path:'/contacts/',
+      method:'POST',
+      headers:{
+        'Authorization':`Bearer ${GHL_API_KEY_DEMO}`,
+        'Content-Type':'application/json',
+        'Version':'2021-04-15',
+        'Content-Length':Buffer.byteLength(body)
+      }
+    };
+    const req = https.request(opts, res => {
+      let d=''; res.on('data',c=>d+=c);
+      res.on('end',()=>{ try{resolve(JSON.parse(d))}catch{resolve({ok:false})} });
+    });
+    req.on('error', e => resolve({ok:false, err:e.message}));
+    req.write(body); req.end();
+  });
+}
+
+// POST /api/demo-event  — visitor event tracking + Telegram alerts
+app.post('/api/demo-event', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const { event, data = {} } = req.body || {};
+  if (!event) return res.json({ok:false, reason:'no event'});
+
+  const entry = { ts: new Date().toISOString(), event, ...data };
+  demoEventLog.push(entry);
+  console.log('[DEMO-EVENT]', JSON.stringify(entry));
+
+  const trade = data.trade || '';
+  const tradeName = TRADE_NAMES[trade] || trade;
+  const forName = data.for || data.name || '';
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+
+  try {
+    // Events that trigger Telegram
+    if (event === 'open') {
+      const dayKey = `${ip}-${new Date().toISOString().slice(0,10)}`;
+      if (!openedToday.has(dayKey)) {
+        openedToday.set(dayKey, true);
+        const who = forName ? `<b>${forName}</b>` : 'A visitor';
+        await demoTelegram(`${who} opened the TARA demo${tradeName ? ` (${tradeName})` : ''} 👀`);
+      }
+    } else if (event === 'call') {
+      const who = forName ? `<b>${forName}</b>` : 'A visitor';
+      await demoTelegram(`${who} started a voice call with TARA${tradeName ? ` (${tradeName})` : ''} 📞`);
+    } else if (event === 'summary') {
+      const who = forName ? `<b>${forName}</b>` : 'A visitor';
+      await demoTelegram(`${who} reached the summary card${tradeName ? ` (${tradeName})` : ''} 📋`);
+    } else if (event === 'book') {
+      const who = forName ? `<b>${forName}</b>` : 'A visitor';
+      await demoTelegram(`${who} tapped <b>Book a 20-min call</b>${tradeName ? ` (${tradeName})` : ''} 📅`);
+    } else if (event === 'reserve') {
+      const name = data.name || 'Unknown';
+      const biz = data.business || '';
+      const phone = data.phone || '';
+      // Create GHL contact
+      const ghlResult = await createGhlContact({ name, business: biz, phone, trade });
+      console.log('[DEMO-GHL]', JSON.stringify(ghlResult));
+      await demoTelegram(`🌟 New founding reserve: <b>${name}</b>${biz ? ', '+biz : ''}${phone ? ', '+phone : ''} (${tradeName})`);
+    } else if (event === 'im_in') {
+      const who = forName ? `<b>${forName}</b>` : 'A visitor';
+      await demoTelegram(`${who} tapped <b>"I'm in"</b>${tradeName ? ` (${tradeName})` : ''} 🎉`);
+    }
+  } catch(e) {
+    console.error('[DEMO-EVENT error]', e.message);
+  }
+
+  res.json({ ok: true, event });
+});
+
+// GET /api/demo-events  — view log (simple auth)
+app.get('/api/demo-events', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  if (req.query.secret !== 'forgepipeline-hook-2026') return res.status(401).json({ok:false});
+  res.json({ ok: true, count: demoEventLog.length, events: demoEventLog.slice(-200) });
+});
+
+// POST /api/tara-reply  — live text reply via OpenAI with TARA prompt
+app.post('/api/tara-reply', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const { trade, history = [], biz, owner } = req.body || {};
+  if (!trade) return res.json({ ok: false, reply: null });
+
+  const bizName = biz || 'the business';
+  const ownerName = owner || 'the owner';
+
+  const systemPrompt = `You are TARA, an AI receptionist for ${bizName}. The owner is ${ownerName}.
+
+Your job: understand the caller's need, give ONE safety/prep tip if urgent (gas leak→911, burst pipe→shut main valve, tree on lines→stay away+call power co., sparking outlet→breaker if safe), collect full name, callback number, and best time — one question at a time. Confirm all three back and close: "Perfect. I'll make sure ${ownerName} gets this right away. Thank you for calling ${bizName}!"
+
+Rules: no prices/legal/tax/insurance coverage advice; no SSNs/bank/card numbers; say you're an AI if asked; stay warm, brief, professional.`;
+
+  // Convert history to messages
+  const messages = [{ role: 'system', content: systemPrompt }];
+  for (const m of history) {
+    messages.push({ role: m.r === 'u' ? 'user' : 'assistant', content: m.t });
+  }
+
+  try {
+    const body = JSON.stringify({ model: 'gpt-4o-mini', messages, max_tokens: 200, temperature: 0.5 });
+    const reply = await new Promise((resolve, reject) => {
+      const opts = {
+        hostname: 'api.openai.com', path: '/v1/chat/completions', method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.OPENAI_API_KEY}`,
+          'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)
+        }
+      };
+      const req2 = https.request(opts, r => {
+        let d = ''; r.on('data', c => d += c);
+        r.on('end', () => {
+          try {
+            const parsed = JSON.parse(d);
+            resolve(parsed.choices?.[0]?.message?.content || null);
+          } catch { resolve(null); }
+        });
+      });
+      req2.on('error', reject);
+      req2.write(body); req2.end();
+    });
+    res.json({ ok: true, reply });
+  } catch(e) {
+    console.error('[TARA-REPLY error]', e.message);
+    res.json({ ok: false, reply: null });
+  }
+});
+
+// OPTIONS preflight for CORS
+app.options('/api/*', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.set('Access-Control-Allow-Headers', 'Content-Type');
+  res.sendStatus(204);
 });
