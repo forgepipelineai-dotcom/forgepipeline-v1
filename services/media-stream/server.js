@@ -1694,7 +1694,7 @@ async function createGhlContact(data) {
       phone: data.phone || '',
       companyName: data.business || '',
       locationId: GHL_LOC_ID,
-      tags: ['TARA Founding Reserve', data.trade || 'demo']
+      tags: data.tags || ['TARA Founding Reserve', data.trade || 'demo']
     });
     const opts = {
       hostname:'services.leadconnectorhq.com',
@@ -1770,6 +1770,13 @@ app.post('/api/demo-event', async (req, res) => {
     } else if (event === 'im_in') {
       const who = forName ? `<b>${forName}</b>` : 'A visitor';
       await demoTelegram(`${who} tapped <b>"I'm in"</b>${tradeName ? ` (${tradeName})` : ''} 🎉`);
+    } else if (event === '3t_send') {
+      // 3T send: create GHL contact tagged '3T sent' + trade
+      const name = data.name || 'Unknown';
+      const phone = data.phone || '';
+      const ghlResult = await createGhlContact({ name, phone, trade, tags: ['3T sent', data.trade || 'demo'] });
+      console.log('[3T-GHL]', JSON.stringify(ghlResult));
+      await demoTelegram(`📲 3T sent: <b>${name}</b>${phone ? ', '+phone : ''} (${tradeName}) — look ${data.look||'?'}`);
     }
   } catch(e) {
     console.error('[DEMO-EVENT error]', e.message);
