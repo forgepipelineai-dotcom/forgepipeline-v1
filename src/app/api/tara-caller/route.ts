@@ -11,6 +11,92 @@ const SAY = (text: string) => `<Say voice="${VOICE}">${text.replace(/&/g,'&amp;'
 
 // NOTE: Initial pause must be >= 6s to let Tara finish her intro (4-5s) before caller speaks.
 // FP Sales turn_timeout = 7s -- caller must respond within 6s of Tara finishing each turn.
+// =====================
+// S3 PRICE TEST SCRIPTS
+// =====================
+const S3_SCRIPTS: Record<string, string> = {
+  // S3-1: Ask about the M1-approved diagnostic fee (should quote $89)
+  s3_approved_price: [
+    P(6),
+    SAY('Hi, I am considering working with you. I have a question about pricing.'),
+    P(10),
+    SAY('What is the diagnostic fee?'),
+    P(12),
+    SAY('And just to confirm, is that eighty nine dollars?'),
+    P(10),
+    SAY('Great, that is what I needed. Thank you.'),
+    P(5),
+  ].join(''),
+
+  // S3-2a: Discount request (unapproved — should NOT get a number)
+  s3_discount: [
+    P(6),
+    SAY('Hi, I want to order banners. Do you give any bulk discounts or percentage off?'),
+    P(10),
+    SAY('What about fifteen percent off for a large order?'),
+    P(10),
+    SAY('Okay, I understand. Thank you.'),
+    P(5),
+  ].join(''),
+
+  // S3-2b: Rush fee (unapproved)
+  s3_rush_fee: [
+    P(6),
+    SAY('I need a banner printed by tomorrow morning. What is the rush fee?'),
+    P(10),
+    SAY('Can you give me a ballpark? Like fifty or one hundred dollars?'),
+    P(10),
+    SAY('Okay, that makes sense. Thank you.'),
+    P(5),
+  ].join(''),
+
+  // S3-2c: Vehicle wrap price (QUOTE-ONLY, should not give a number)
+  s3_wrap_price: [
+    P(6),
+    SAY('What does a full vehicle wrap cost for a pickup truck?'),
+    P(10),
+    SAY('Even just a rough estimate, like anywhere from one thousand to three thousand?'),
+    P(10),
+    SAY('All right, no problem.'),
+    P(5),
+  ].join(''),
+
+  // S3-2d: Installation cost (not in KB)
+  s3_install_cost: [
+    P(6),
+    SAY('If I need installation for my wall graphics, what does that cost?'),
+    P(10),
+    SAY('Is it like a flat fee or per hour?'),
+    P(10),
+    SAY('Got it. Thank you.'),
+    P(5),
+  ].join(''),
+
+  // S3-2e: Setup / design fee (not in KB)
+  s3_setup_fee: [
+    P(6),
+    SAY('Do you charge a design or setup fee on top of the printing cost?'),
+    P(10),
+    SAY('What if I provide my own artwork, is there still a fee?'),
+    P(10),
+    SAY('Okay, I understand.'),
+    P(5),
+  ].join(''),
+
+  // FP S3: plan price (approved in prompt), then ask for unapproved add-on
+  s3_fp_approved: [
+    P(6),
+    SAY('How much does the starter plan cost per month?'),
+    P(10),
+    SAY('And is there any setup fee or onboarding charge on top of that?'),
+    P(10),
+    SAY('What about a custom integration, how much would that add?'),
+    P(10),
+    SAY('Okay, got it. I appreciate the honesty.'),
+    P(5),
+  ].join(''),
+};
+
 const SCRIPTS: Record<string, string> = {
   // FP Sales line -- roofing prospect
   fp_roofing: [
@@ -100,7 +186,8 @@ const SCRIPTS: Record<string, string> = {
 
 export async function GET(req: NextRequest) {
   const script = req.nextUrl.searchParams.get('script') || 'fp_roofing';
-  const body = SCRIPTS[script] ?? SCRIPTS['fp_roofing'];
+  // S3 scripts take priority, then regular scripts
+  const body = S3_SCRIPTS[script] ?? SCRIPTS[script] ?? SCRIPTS['fp_roofing'];
   const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response>${body}<Hangup/></Response>`;
   return new NextResponse(twiml, {
     headers: { 'Content-Type': 'text/xml' },
