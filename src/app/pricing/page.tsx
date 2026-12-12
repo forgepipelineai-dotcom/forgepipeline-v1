@@ -23,6 +23,19 @@ function CheckIcon() {
   );
 }
 
+// ── FEATURE FLAGS (flip each to true only after Kaz PASS on corresponding gate)
+const FLAGS = {
+  F4_PASS: false,         // Starter: missed-call text-back — enable when F4 passes
+  FOLLOWUP_PASS: false,   // Growth/Pro: automated follow-up — enable when gate passes
+  INTEGRATIONS_PASS: false, // Growth/Pro: GHL integration — enable when gate passes
+  REPORTS_PASS: false,    // Growth/Pro: analytics & reports — enable when gate passes
+  TEAM_LOGINS_PASS: false, // Growth/Pro: team logins — enable when gate passes
+  CUSTOM_WF_PASS: false,  // Growth/Pro: custom workflows — enable when gate passes
+  SECURITY_GATE_SIGNED: false, // All plans: trial CTA — enable when Security Gate signed off
+};
+
+const COMING_SOON = '🔜 Coming soon';
+
 const plans = [
   {
     name: 'Starter',
@@ -31,13 +44,14 @@ const plans = [
     features: [
       '1 business location',
       '500 contacts',
-      'AI missed-call text-back (unlimited)',
+      ...(FLAGS.F4_PASS ? ['AI missed-call text-back (unlimited)'] : []),
       'AI SMS conversation & lead qualification',
       'Lead pipeline dashboard',
       'Booking link via text',
       'Email support',
     ],
-    cta: 'Start 14-day free trial',
+    cta: FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call',
+    ctaHref: FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen',
     highlight: false,
     badge: null,
   },
@@ -50,12 +64,15 @@ const plans = [
       '2,000 contacts',
       'Everything in Starter',
       'Custom AI employee name',
-      'Automated follow-up sequences',
-      'GoHighLevel integration',
-      'Advanced analytics & reports',
+      FLAGS.FOLLOWUP_PASS ? 'Automated follow-up sequences' : `${COMING_SOON}: Automated follow-up`,
+      FLAGS.INTEGRATIONS_PASS ? 'GoHighLevel integration' : `${COMING_SOON}: GoHighLevel integration`,
+      FLAGS.REPORTS_PASS ? 'Advanced analytics & reports' : `${COMING_SOON}: Analytics & reports`,
+      FLAGS.TEAM_LOGINS_PASS ? 'Team logins' : `${COMING_SOON}: Team logins`,
+      FLAGS.CUSTOM_WF_PASS ? 'Custom workflows' : `${COMING_SOON}: Custom workflows`,
       'Priority support',
     ],
-    cta: 'Start 14-day free trial',
+    cta: FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call',
+    ctaHref: FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen',
     highlight: true,
     badge: 'Most popular',
   },
@@ -69,10 +86,11 @@ const plans = [
       'Everything in Growth',
       'White-label ready',
       'API access',
-      'Sub-account management',
+      FLAGS.TEAM_LOGINS_PASS ? 'Sub-account management' : `${COMING_SOON}: Sub-account management`,
       'Dedicated account manager',
     ],
-    cta: 'Start 14-day free trial',
+    cta: FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call',
+    ctaHref: FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen',
     highlight: false,
     badge: null,
   },
@@ -93,7 +111,9 @@ export default function PricingPage() {
           One missed job pays for the month
         </h1>
         <p className="text-lg max-w-xl mx-auto" style={{ color: MUTED }}>
-          Start with a 14-day free trial. No credit card required. Cancel anytime.
+          {FLAGS.SECURITY_GATE_SIGNED
+            ? 'Start with a 14-day free trial. No credit card required. Cancel anytime.'
+            : 'Book a setup call to get started. No commitment until your Security Gate is cleared.'}
         </p>
       </section>
 
@@ -125,7 +145,7 @@ export default function PricingPage() {
                   <span className="text-5xl font-black text-white">{plan.price}</span>
                   <span className="text-sm ml-1" style={{ color: MUTED }}>/month</span>
                 </div>
-                <p className="text-xs mt-1" style={{ color: '#64748b' }}>after 14-day free trial</p>
+                <p className="text-xs mt-1" style={{ color: '#64748b' }}>{FLAGS.SECURITY_GATE_SIGNED ? 'after 14-day free trial' : 'pricing locked at sign-up'}</p>
               </div>
 
               <ul className="space-y-3 mb-8 flex-1">
@@ -138,7 +158,7 @@ export default function PricingPage() {
               </ul>
 
               <Link
-                href="/auth/register"
+                href={plan.ctaHref ?? '/auth/register'}
                 className="block w-full text-center font-bold py-3.5 rounded-xl text-sm transition"
                 style={
                   plan.highlight
@@ -155,7 +175,7 @@ export default function PricingPage() {
         {/* FAQ-style bullets */}
         <div className="mt-16 grid md:grid-cols-3 gap-8 text-sm">
           {[
-            { q: 'Free trial details', a: '14 days, all features unlocked, no credit card required. We\'ll email you before it ends.' },
+            { q: FLAGS.SECURITY_GATE_SIGNED ? 'Free trial details' : 'Setup call', a: FLAGS.SECURITY_GATE_SIGNED ? '14 days, all features unlocked, no credit card required. We\'ll email you before it ends.' : 'Book a 20-minute setup call with Trevor. We\'ll configure Tara for your business and confirm the experience before you go live.' },
             { q: 'What counts as a contact?', a: 'Any lead that Tara has interacted with — a caller, a text, or an imported record. Inactive contacts don\'t count.' },
             { q: 'Can I change plans?', a: 'Yes, upgrade or downgrade anytime. Changes take effect at the start of your next billing period.' },
           ].map((item) => (
@@ -172,14 +192,14 @@ export default function PricingPage() {
         className="text-center py-16 px-6"
         style={{ background: SURFACE, borderTop: `1px solid ${BORDER}` }}
       >
-        <h2 className="font-black text-3xl text-white mb-4">Start your free trial today</h2>
-        <p className="mb-8" style={{ color: MUTED }}>No credit card. No commitment. Just Tara — ready to work.</p>
+        <h2 className="font-black text-3xl text-white mb-4">{FLAGS.SECURITY_GATE_SIGNED ? 'Start your free trial today' : 'Book your setup call today'}</h2>
+        <p className="mb-8" style={{ color: MUTED }}>{FLAGS.SECURITY_GATE_SIGNED ? 'No credit card. No commitment. Just Tara — ready to work.' : '20 minutes. We configure Tara for your business. No commitment until you decide to go live.'}</p>
         <Link
-          href="/auth/register"
+          href={FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen'}
           className="inline-block font-bold text-base px-8 py-4 rounded-xl"
           style={{ background: ORANGE, color: '#0B1220', boxShadow: '0 4px 24px #FF6A0040' }}
         >
-          Start 14-day free trial
+          {FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call'}
         </Link>
       </section>
 

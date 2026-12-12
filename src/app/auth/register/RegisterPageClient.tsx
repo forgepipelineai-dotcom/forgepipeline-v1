@@ -69,10 +69,10 @@ export function RegisterPageClient() {
 
         <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-8">
           <div className="inline-flex items-center gap-2 bg-green-500/10 border border-green-500/20 rounded-full px-3 py-1 mb-4">
-            <span className="text-xs text-green-400 font-medium">14-Day Free Trial · No Credit Card</span>
+            <span className="text-xs text-green-400 font-medium">Setup required · Book a call with Trevor first</span>
           </div>
           <h1 className="text-2xl font-black text-white mb-2">Create your account</h1>
-          <p className="text-zinc-500 text-sm mb-6">Set up in 10 minutes. Start capturing leads today.</p>
+          <p className="text-zinc-500 text-sm mb-6">Already had your setup call? Create your account below. Need a setup call? <a href="https://cal.com/trevorgreen" className="text-green-400 underline">Book one here</a>.</p>
 
           <form className="space-y-4" onSubmit={handleSubmit}>
             <div className="grid grid-cols-2 gap-3">
@@ -102,7 +102,7 @@ export function RegisterPageClient() {
             {message && <p className="text-sm text-green-400" role="status">{message}</p>}
 
             <button type="submit" disabled={loading} className="w-full bg-green-500 hover:bg-green-400 text-black font-bold py-3 rounded-lg text-sm transition">
-              {loading ? 'Creating account…' : 'Start Free Trial →'}
+              {loading ? 'Creating account…' : 'Create Account →'}
             </button>
           </form>
 
