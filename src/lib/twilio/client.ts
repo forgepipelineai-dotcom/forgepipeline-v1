@@ -81,13 +81,24 @@ export function normalizePhone(phone: string): string {
   return `+${digits}`;
 }
 
-// Format phone for display
+// Format phone for display (xxx-xxx-xxxx style for outbound texts)
 export function formatPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '').slice(-10);
   if (digits.length === 10) {
-    return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
   return phone;
+}
+
+// Append 3T UTM params to any forgepipelineai.com link in an SMS body
+export function append3tUtm(body: string): string {
+  return body.replace(
+    /(https?:\/\/(?:www\.)?forgepipelineai\.com[^\s"'>]*)/g,
+    (url) => {
+      const separator = url.includes('?') ? '&' : '?';
+      return `${url}${separator}utm_source=3t&utm_campaign=founding`;
+    }
+  );
 }
 
 // Check if a message is from a potential opt-out
