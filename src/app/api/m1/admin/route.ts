@@ -1,15 +1,22 @@
-// ForgePipeline AI — POST /api/m1/admin
-// Owner-only endpoint to add, update, or retire approved prices.
-// Logs all changes to analytics_events with event='price_change'.
+// ForgePipeline AI — /api/m1/admin
+// GET  → returns { isOwner: boolean } for the authenticated user.
+// POST → owner-only: add, update, or retire approved prices.
+//        Logs all changes to analytics_events with event='price_change'.
 //
-// Auth: requireOrg() + role OWNER check.
-// Body: { action: 'upsert' | 'retire', key, label?, value?, requires_human? }
+// Auth: requireOrg() + role OWNER check (POST only).
+// Body (POST): { action: 'upsert' | 'retire', key, label?, value?, requires_human? }
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
 import { prisma } from '@/lib/db/client';
 import type { M1AdminRequest, M1PriceStructuredJson } from '@/types/m1';
+
+export async function GET() {
+  const { orgUser, error } = await requireOrg();
+  if (error) return error;
+  return NextResponse.json({ isOwner: orgUser.role === 'OWNER' });
+}
 
 export async function POST(request: NextRequest) {
   // Auth: must be an authenticated org member

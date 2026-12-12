@@ -12,6 +12,7 @@ const NAV = [
   { href: '/dashboard/leads', label: 'Leads & Pipeline', icon: IconLeads },
   { href: '/dashboard/appointments', label: 'Appointments', icon: IconCalendar },
   { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings },
+  { href: '/dashboard/m1', label: 'Approved Prices', icon: IconPriceTag },
   { href: '/dashboard/analytics', label: 'Analytics & ROI', icon: IconChart },
   { href: '/dashboard/billing', label: 'Billing & Plan', icon: IconBilling },
   { href: '/dashboard/integrations', label: 'Integrations', icon: IconLayers },
@@ -36,6 +37,9 @@ function IconSettings() {
 }
 function IconBilling() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h2m4 0h4"/></svg>;
+}
+function IconPriceTag() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>;
 }
 function IconCalendar() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>;
