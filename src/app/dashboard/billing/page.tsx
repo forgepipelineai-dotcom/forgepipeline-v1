@@ -2,6 +2,11 @@
 // Shows plan from DB, trial status, Stripe portal link.
 'use client';
 
+// Feature flags -- flip when Security Gate is signed
+const FLAGS = {
+  SECURITY_GATE_SIGNED: false, // when true: enable Stripe checkout CTAs and trial language
+};
+
 import { useEffect, useState } from 'react';
 
 const C = {
@@ -286,7 +291,7 @@ export default function BillingPage() {
                     </li>
                   ))}
                 </ul>
-                <button
+                {FLAGS.SECURITY_GATE_SIGNED ? <button
                   onClick={() => !isCurrent && void handleUpgrade(plan.id)}
                   disabled={isCurrent || isLoading || loading}
                   style={{
@@ -302,17 +307,23 @@ export default function BillingPage() {
                     opacity: isLoading ? 0.7 : 1,
                   }}
                 >
-                  {isLoading ? 'Redirecting…' : isCurrent ? 'Current Plan' : `Upgrade to ${plan.name}`}
-                </button>
+                  {isLoading ? 'Redirecting...' : isCurrent ? 'Current Plan' : `Upgrade to ${plan.name}`}
+                </button> : isCurrent ? (
+                  <button disabled style={{ marginTop: 'auto', background: '#1E2229', color: '#6B7280', border: 'none', borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700, cursor: 'not-allowed', width: '100%' }}>Current Plan</button>
+                ) : (
+                  <a href="https://cal.com/trevorgreen" target="_blank" rel="noopener noreferrer" style={{ marginTop: 'auto', display: 'block', background: '#B87333', color: '#0B0D10', borderRadius: 10, padding: '12px 0', fontSize: 14, fontWeight: 700, cursor: 'pointer', textAlign: 'center', textDecoration: 'none' }}>Book a setup call</a>
+                )}
               </div>
             );
           })}
         </div>
       </div>
 
-      <p style={{ color: C.muted, fontSize: 12, textAlign: 'center' }}>
-        14-day free trial on all plans · Cancel any time · Secure payments via Stripe
-      </p>
+      {FLAGS.SECURITY_GATE_SIGNED && (
+        <p style={{ color: C.muted, fontSize: 12, textAlign: 'center' }}>
+          Plans starting at $297/mo · Cancel any time · Secure payments via Stripe
+        </p>
+      )}
     </div>
   );
 }
