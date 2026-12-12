@@ -4,9 +4,64 @@
 // Receives ElevenLabs post-call webhook payloads.
 // Extracts caller info from transcript/data_collection and upserts to leads table.
 // Source: 'phone'
+// Also: sends owner lead-alert SMS to Trevor within 60s of call end.
 
 import { NextRequest, NextResponse } from 'next/server';
 import { Pool } from 'pg';
+
+// ─── Owner SMS alert ─────────────────────────────────────────────────────────
+const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
+const TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN;
+const OWNER_PHONE = '+14043886888'; // Trevor
+// Use the Low Volume messaging service (VERIFIED campaign CEBF8VI) for owner alerts
+const ALERT_FROM_SERVICE = 'MGe64a80f6397a71a1ecd155b107e80ff2';
+
+async function sendOwnerAlert(params: {
+  name: string | null;
+  phone_e164: string | null;
+  need: string | null;
+  summary: string | null;
+  conversationId: string | null;
+}): Promise<string | null> {
+  if (!TWILIO_SID || !TWILIO_TOKEN) return null;
+  const { name, phone_e164, need, summary } = params;
+  const displayPhone = phone_e164
+    ? phone_e164.replace('+1', '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
+    : 'unknown';
+  const lines = [
+    `New lead from Tara call:`,
+    `Name: ${name || 'unknown'}`,
+    `Phone: ${displayPhone}`,
+    need ? `Need: ${need.substring(0, 60)}` : null,
+    summary ? `Summary: ${summary.substring(0, 80)}` : null,
+  ].filter(Boolean) as string[];
+
+  const body = lines.join('\n');
+  const encoded = new URLSearchParams({
+    To: OWNER_PHONE,
+    MessagingServiceSid: ALERT_FROM_SERVICE,
+    Body: body,
+  });
+  try {
+    const resp = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Basic ' + Buffer.from(`${TWILIO_SID}:${TWILIO_TOKEN}`).toString('base64'),
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: encoded.toString(),
+      }
+    );
+    const d = await resp.json() as { sid?: string; error_message?: string };
+    if (d.error_message) console.error('[owner SMS] error:', d.error_message);
+    return d.sid ?? null;
+  } catch (err) {
+    console.error('[owner SMS] failed (non-fatal):', err);
+    return null;
+  }
+}
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
@@ -220,16 +275,25 @@ export async function POST(req: NextRequest) {
     notes,
   });
 
+  // Fire-and-forget owner SMS alert (non-fatal)
+  const smsSid = await sendOwnerAlert({
+    name,
+    phone_e164,
+    need,
+    summary: summary ?? null,
+    conversationId: conv.conversation_id ?? null,
+  }).catch(() => null);
+
   if (leadId) {
     try {
       await pool.query(
         'INSERT INTO lead_events (lead_id, source, raw) VALUES ($1, $2, $3)',
-        [leadId, 'elevenlabs_webhook', JSON.stringify(body)]
+        [leadId, 'elevenlabs_webhook', JSON.stringify({ ...body, _owner_sms_sid: smsSid })]
       );
     } catch (err) {
       console.error('[elevenlabs webhook] logEvent error (non-fatal):', err);
     }
   }
 
-  return NextResponse.json({ ok: true, lead_id: leadId });
+  return NextResponse.json({ ok: true, lead_id: leadId, owner_sms_sid: smsSid });
 }
