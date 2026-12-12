@@ -1,0 +1,17 @@
+{
+  "services": {
+    "media-stream": {
+      "root": "services/media-stream",
+      "entrypoint": "server.js"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": {
+        "type": "service",
+        "service": "media-stream"
+      }
+    }
+  ]
+}
