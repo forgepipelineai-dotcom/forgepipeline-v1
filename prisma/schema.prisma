@@ -532,6 +532,10 @@ model KnowledgeItem {
   approvedBy     String?             // owner phone or user id
   approvedAt     DateTime?
 
+  // M1 approved-prices fields (added 2026-12-12)
+  requiresHuman  Boolean   @default(false) // if true, Tara NEVER quotes — must escalate
+  active         Boolean   @default(true)  // if false, price is retired — Tara escalates
+
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
