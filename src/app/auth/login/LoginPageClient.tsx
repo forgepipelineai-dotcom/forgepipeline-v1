@@ -146,7 +146,7 @@ export function LoginPageClient() {
                 aria-label={showPw ? 'Hide password' : 'Show password'}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-white transition"
               >
-                <EyeIcon visible={showPw} />
+                <EyeIcon show={showPw} />
               </button>
             </div>
           </div>
