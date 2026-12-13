@@ -84,7 +84,7 @@ function buildPreview(name: string, trade: string, look?: string): string {
   demoParams.set('avatar', (look && Number(look) >= 1 && Number(look) <= 13) ? look : '2'); // 2 matches 3t-header.jpg
   demoParams.set('utm_source', '3t');
   demoParams.set('utm_campaign', 'founding');
-  const demoLink = `https://forgepipeline.online/tara?${demoParams.toString()}`;
+  const demoLink = `https://forgepipelineai.com/tara?${demoParams.toString()}`;
 
   return [
     `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,

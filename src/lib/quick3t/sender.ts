@@ -12,7 +12,7 @@ const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID!;
 const TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN!;
 // Low Volume messaging service (CEBF8VI VERIFIED) for 3T sends during MIXED campaign review
 const MESSAGING_SERVICE = 'MGe64a80f6397a71a1ecd155b107e80ff2';
-const DEMO_BASE = 'https://forgepipeline.online/tara';
+const DEMO_BASE = 'https://forgepipelineai.com/tara';
 const TREVOR_PHONE = '+14043886888';
 const OWNER_TELEGRAM_ID = '5995590724';
 
