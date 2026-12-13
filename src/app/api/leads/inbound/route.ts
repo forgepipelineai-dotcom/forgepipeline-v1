@@ -11,6 +11,7 @@
 // GHL sync: fire-and-forget, never fails the response
 
 import { NextRequest, NextResponse } from 'next/server';
+import { appendWaitlistRow } from '@/lib/sheets/waitlist';
 import { Pool } from 'pg';
 
 // ─── DB ──────────────────────────────────────────────────────────────────────
@@ -385,6 +386,26 @@ export async function POST(req: NextRequest) {
     logEvent(leadId, `ip:${ip}`, {}),   // rate limit marker
     logEvent(leadId, source, body),
   ]);
+
+  // ── Waitlist → Google Sheets (fire-and-forget for workforce_waitlist) ─────
+  if (source === 'workforce_waitlist') {
+    const roles = Array.isArray(body.roles)
+      ? (body.roles as unknown[]).map(String).slice(0, 20)
+      : [];
+    const consentText = body.consent_text ? String(body.consent_text).slice(0, 500) : '';
+    const pageUrl = body.page_url ? String(body.page_url).slice(0, 300) : '';
+    appendWaitlistRow({
+      timestamp: new Date().toISOString(),
+      name,
+      business: body.business ? String(body.business).slice(0, 200) : null,
+      email,
+      phone: phone_e164,
+      roles,
+      consentText,
+      pageUrl,
+      leadId,
+    }).catch((err) => console.error('[Sheets] waitlist append error (non-fatal):', err));
+  }
 
   // ── GHL sync (fire-and-forget) ────────────────────────────────────────────
   syncToGHL({
