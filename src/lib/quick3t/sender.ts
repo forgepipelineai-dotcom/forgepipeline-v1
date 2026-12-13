@@ -65,25 +65,11 @@ function buildDemoLink(name?: string | null, trade?: string | null, look?: numbe
   return `${DEMO_BASE}${qs ? '?' + qs : ''}`;
 }
 
-function buildMessageBody(firstName: string | null | undefined, demoLink: string): string {
-  if (firstName) {
-    return [
-      `Hi ${firstName}, it's Trevor with ForgePipeline AI.`,
-      '',
-      `Meet TARA, The Automated Reception Agent. She answers every call and texts you only what matters.`,
-      '',
-      `TRY TARA NOW (2 min):`,
-      demoLink,
-      '',
-      `See plans and pricing:`,
-      `https://forgepipelineai.com?utm_source=3t&utm_campaign=founding`,
-      '',
-      `Reply STOP to opt out.`,
-    ].join('\n');
-  }
-  // No name version
+// UNIVERSAL 3T TEXT (2026-12-12) -- same body with or without a name.
+// The link personalises (for=, trade=, avatar=) but the body never changes.
+function buildMessageBody(_firstName: string | null | undefined, demoLink: string): string {
   return [
-    `Hello, I'm Trevor with ForgePipeline AI. I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,
+    `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,
     '',
     demoLink,
     '',

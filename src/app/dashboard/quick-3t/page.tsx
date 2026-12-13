@@ -73,35 +73,22 @@ function statusColor(s: string) {
 
 // ─── Message preview builder ──────────────────────────────────────────────────
 
-function buildPreview(name: string, trade: string): string {
+// UNIVERSAL 3T TEXT (2026-12-12) -- same body with or without a name.
+// Link personalises (for=, trade=, avatar=); body never changes.
+function buildPreview(name: string, trade: string, look?: string): string {
   const firstName = name.trim().split(/\s+/)[0] ?? '';
   const demoParams = new URLSearchParams();
   if (firstName) demoParams.set('for', firstName);
   if (trade) demoParams.set('trade', trade);
+  if (look && Number(look) >= 1) demoParams.set('avatar', look);
   demoParams.set('utm_source', '3t');
   demoParams.set('utm_campaign', 'founding');
   const demoLink = `https://forgepipeline.online/tara?${demoParams.toString()}`;
 
-  if (firstName) {
-    return [
-      `Hi ${firstName}, it's Trevor with ForgePipeline AI.`,
-      '',
-      `Meet TARA, The Automated Reception Agent. She answers every call and texts you only what matters.`,
-      '',
-      `TRY TARA NOW (2 min):`,
-      demoLink,
-      '',
-      `See plans and pricing:`,
-      `https://forgepipelineai.com?utm_source=3t&utm_campaign=founding`,
-      '',
-      `Reply STOP to opt out.`,
-    ].join('\n');
-  }
-
   return [
-    `Hello, I'm Trevor with ForgePipeline AI. I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,
+    `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,
     '',
-    `https://forgepipeline.online/tara?utm_source=3t&utm_campaign=founding`,
+    demoLink,
     '',
     `Reply STOP to opt out.`,
   ].join('\n');
