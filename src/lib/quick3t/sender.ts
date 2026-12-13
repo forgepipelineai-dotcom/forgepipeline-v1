@@ -160,11 +160,14 @@ function next8amET(): string {
 
 // ─── Twilio Send ──────────────────────────────────────────────────────────────
 
+const HEADER_IMAGE_URL = 'https://forgepipeline.online/tara/img/3t-header.jpg';
+
 async function twilioSend(to: string, body: string): Promise<string> {
   const encoded = new URLSearchParams({
     To: to,
     MessagingServiceSid: MESSAGING_SERVICE,
     Body: body,
+    MediaUrl: HEADER_IMAGE_URL, // Always send with 3t-header.jpg per spec
   });
   const resp = await fetch(
     `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Messages.json`,
