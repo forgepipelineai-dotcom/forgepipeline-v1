@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'stripe not configured' }, { status: 500 });
   }
 
-  const stripe = new Stripe(STRIPE_SECRET, { apiVersion: '2024-04-10' });
+  const stripe = new Stripe(STRIPE_SECRET, { apiVersion: '2023-10-16' });
   const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
 
   const nowSec = Math.floor(Date.now() / 1000);
@@ -78,14 +78,15 @@ export async function POST(req: NextRequest) {
     if (!phaseEnd || phaseEnd > windowEnd || phaseEnd < nowSec) continue;
 
     const daysLeft = Math.ceil((phaseEnd - nowSec) / 86400);
-    const customer = sub.customer as Stripe.Customer;
+    const customer = sub.customer as Stripe.Customer | Stripe.DeletedCustomer;
     if (!customer || customer.deleted) continue;
+    const activeCustomer = customer as Stripe.Customer;
 
-    const email = customer.email ?? '';
-    const phone = (customer.metadata?.owner_phone ?? '') as string;
+    const email = activeCustomer.email ?? '';
+    const phone = (activeCustomer.metadata?.owner_phone ?? '') as string;
 
     results.push({
-      customerId: customer.id,
+      customerId: activeCustomer.id,
       subscriptionId: sub.id,
       scheduleId: schedule.id,
       phaseEnd,
