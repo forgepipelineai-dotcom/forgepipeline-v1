@@ -20,6 +20,34 @@ function FPLogo({ size = 160 }: { size?: number }) {
   );
 }
 
+// ── Icons ───────────────────────────────────────────────────────────────────────────
+function MailIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-[#94A3B8]" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 5.5h15M2.5 5.5l7.5 6 7.5-6M2.5 5.5v9a1 1 0 001 1h13a1 1 0 001-1v-9" />
+    </svg>
+  );
+}
+function LockIcon() {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-[#94A3B8]" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V7a4 4 0 118 0v2M4 9h12a1 1 0 011 1v8a1 1 0 01-1 1H4a1 1 0 01-1-1v-8a1 1 0 011-1z" />
+    </svg>
+  );
+}
+function EyeIcon({ show }: { show: boolean }) {
+  return show ? (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2 10s3.5-6 8-6 8 6 8 6-3.5 6-8 6-8-6-8-6z" />
+      <circle cx="10" cy="10" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5" aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M2 2l16 16M8.5 8.5a3 3 0 004 4M6 6a9 9 0 00-4.5 4s3.5 6 8.5 6a9 9 0 004.5-1.2M9 4.1A9 9 0 0118.5 10s-1.5 3-4.5 4.5" />
+    </svg>
+  );
+}
+
 export function LoginPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
