@@ -6,43 +6,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
-// ── Icons ─────────────────────────────────────────────────────────────────────
-function MailIcon() {
+// ── Official ForgePipeline AI logo ───────────────────────────────────────────
+function FPLogo({ size = 160 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-[#94A3B8]" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2.5 5.5h15M2.5 5.5l7.5 6 7.5-6M2.5 5.5v9a1 1 0 001 1h13a1 1 0 001-1v-9" />
-    </svg>
-  );
-}
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-[#94A3B8]" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M6 9V7a4 4 0 118 0v2M4 9h12a1 1 0 011 1v7a1 1 0 01-1 1H4a1 1 0 01-1-1v-7a1 1 0 011-1z" />
-    </svg>
-  );
-}
-function EyeIcon({ visible }: { visible: boolean }) {
-  return visible ? (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M1.5 10s3.5-6 8.5-6 8.5 6 8.5 6-3.5 6-8.5 6-8.5-6-8.5-6z" />
-      <circle cx="10" cy="10" r="2.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5" aria-hidden>
-      <path strokeLinecap="round" strokeLinejoin="round" d="M2 2l16 16M8.5 8.5a3 3 0 004 4M6 6a9 9 0 00-4.5 4s3.5 6 8.5 6a9 9 0 004.5-1.2M9 4.1A9 9 0 0118.5 10s-1.5 3-4.5 4.5" />
-    </svg>
-  );
-}
-
-// ── FP Logo mark (shown until official logo is set) ───────────────────────────
-function FPLogo({ size = 48 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-label="ForgePipeline AI" role="img">
-      {/* P — white */}
-      <path d="M14 8h16a8 8 0 010 16H22v16H14V8z" fill="#FFFFFF" />
-      {/* F — orange, nested */}
-      <path d="M14 8h12v7H21v5h8v7h-8v13h-7V8z" fill="#FF6A00" />
-    </svg>
+    <Image
+      src="/forgepipeline-logo.png"
+      alt="ForgePipeline AI"
+      width={size}
+      height={size}
+      style={{ objectFit: 'contain' }}
+      priority
+    />
   );
 }
 
@@ -82,12 +56,8 @@ export function LoginPageClient() {
       }}
     >
       {/* ── Logo ── */}
-      <div className="flex flex-col items-center gap-2 mb-8 select-none">
-        <FPLogo size={52} />
-        <div className="text-center leading-tight">
-          <div className="text-white font-black text-xl tracking-tight">FORGE</div>
-          <div className="text-[#FF6A00] font-black text-sm tracking-widest">PIPELINE AI</div>
-        </div>
+      <div className="flex flex-col items-center mb-6 select-none">
+        <FPLogo size={160} />
       </div>
 
       {/* ── Card ── */}
