@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08131e">
+<meta name="description" content="AI answering service for electricians. Tara answers calls 24/7, captures which circuits are out, what tripped, and tenant vs. owner details — then texts you a summary before you call back.">
+<title>Electrical Answering Service — AI Receptionist for Electricians | ForgePipeline AI</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://forgepipelineai.com/electrical-answering-service">
+<meta property="og:title" content="Electrical Answering Service — AI Receptionist for Electricians | ForgePipeline AI">
+<meta property="og:description" content="Tara answers your electrical calls 24/7, captures circuit and panel details, and texts you a job summary before you call back.">
+<meta property="og:image" content="https://forgepipelineai.com/assets/hero.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Electrical Answering Service — AI Receptionist for Electricians | ForgePipeline AI">
+<meta name="twitter:description" content="Tara answers your electrical calls 24/7, captures circuit and panel details, and texts you a job summary before you call back.">
+<meta name="twitter:image" content="https://forgepipelineai.com/assets/hero.webp">
+<link rel="icon" href="https://forgepipelineai.com/assets/mark.webp">
+<link rel="canonical" href="https://forgepipelineai.com/electrical-answering-service">
+
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "Service",
+    "serviceType": "AI Answering Service for Electricians",
+    "name": "Tara — AI Receptionist for Electrical Companies",
+    "description": "24/7 AI answering service for electricians. Captures circuit, panel, and tenant details, texts the owner a job summary, and books callbacks — without voicemail.",
+    "provider": {
+      "@type": "Organization",
+      "name": "ForgePipeline AI",
+      "url": "https://forgepipelineai.com",
+      "logo": "https://forgepipelineai.com/assets/mark.webp",
+      "telephone": "+14709343444"
+    },
+    "areaServed": { "@type": "Country", "name": "United States" }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does Tara know what to ask for an electrical call?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Tara is configured for electrical intake: which rooms or outlets lost power, what still works, when it started, breaker trip history, what was running at the time, panel upgrade or EV charger timing, and tenant vs. owner authorization. For safety situations — sparks, burning smell, or a hot outlet — she immediately stops intake and tells the caller to hang up and call 911."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Tara give electrical repair instructions?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Never. Tara is an intake receptionist. She captures information only — she never tells a caller to reset a breaker, check a fuse, or troubleshoot any electrical issue. All repair decisions stay with your licensed electrician."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I keep my current phone number?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Keep the number on your truck, website, and business cards. We route calls to Tara during setup — no number change required."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What happens after Tara takes the call?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You get a text with the caller's name, number, problem description, circuit and panel details, and all intake notes. You call back knowing exactly what you're walking into."
+        }
+      }
+    ]
+  }
+]
+</script>
+
+<!-- Google Analytics GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WZJEQ7NYPL"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-WZJEQ7NYPL');
+</script>
+<!-- Meta Pixel -->
+<script>
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+  n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+  document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1154534504227942');
+  fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+  src="https://www.facebook.com/tr?id=1154534504227942&ev=PageView&noscript=1"></noscript>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08131e;
+  --panel: #101f2e;
+  --line: #2b3c4c;
+  --text: #f8fafc;
+  --muted: #bac8d6;
+  --orange: #FF6A00;
+  --max: 1240px;
+  --space: clamp(46px, 6vw, 85px);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+a, button, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #ffc58f; outline-offset: 4px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.06; }
+h1 { font-size: clamp(44px, 5.2vw, 82px); letter-spacing: -.07em; font-weight: 850; margin: 14px 0 18px; }
+h1 em { display: block; font-style: normal; color: var(--orange); }
+h2 { font-size: clamp(30px, 3.8vw, 54px); letter-spacing: -.05em; font-weight: 800; margin-bottom: 14px; }
+h3 { font-size: 1.1rem; letter-spacing: -.02em; font-weight: 720; }
+p { text-wrap: pretty; }
+em, .accent { color: var(--orange); font-style: normal; }
+.frame { width: min(var(--max), calc(100% - 80px)); margin-inline: auto; }
+.skip { position: fixed; z-index: 10; top: 10px; left: 10px; padding: 10px; background: var(--panel); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+.header { position: relative; z-index: 2; border-bottom: 1px solid #ffffff18; background: #07111b; }
+.header-inner { display: flex; align-items: center; min-height: 72px; gap: 20px; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 850; letter-spacing: -.04em; }
+.brand sup { font-size: .55em; }
+nav { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); color: var(--muted); font-size: .9rem; font-weight: 650; }
+nav a:hover { color: var(--orange); }
+.button { display: inline-flex; justify-content: center; align-items: center; min-height: 46px; border-radius: 9px; padding: 10px 18px; font: 770 .9rem/1.25 system-ui, sans-serif; text-align: center; }
+.primary { background: linear-gradient(135deg, #ffaf63, #FF6A00); border: 1px solid #ffc389; color: #211204; box-shadow: 0 7px 26px #ef690929; }
+.primary:hover { background: #ffc082; }
+.outline { background: #091624bf; border: 1px solid #5d7184; color: var(--text); }
+.outline:hover { border-color: var(--orange); }
+.hero { background: #07121e; border-bottom: 1px solid #9c512a44; padding-block: clamp(60px, 7vw, 100px); }
+.hero-inner { max-width: 720px; }
+.eyebrow { color: var(--orange); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; line-height: 1.45; margin-bottom: 12px; }
+.eyebrow::before { content: ""; display: inline-block; width: 8px; height: 11px; margin-right: 8px; background: currentColor; transform: skew(-17deg); vertical-align: -.07em; }
+.lede { color: var(--muted); font-size: clamp(16px, 1.6vw, 20px); line-height: 1.55; max-width: 60ch; margin-top: 4px; }
+.actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 24px; }
+.fine { font-size: .82rem; color: var(--muted); margin-top: 10px; }
+.section { padding-block: var(--space); }
+.band { background: radial-gradient(ellipse at top right,#192a39 0%,transparent 58%), #0b1926; border-block: 1px solid #ffffff12; }
+.heading { margin-bottom: clamp(26px, 3.5vw, 44px); }
+.heading > p { color: var(--muted); font-size: clamp(15px, 1.5vw, 18px); margin-top: 10px; max-width: 60ch; }
+.grid { display: grid; gap: 14px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg,#142535,#0d1a27); padding: clamp(16px,2vw,24px); }
+.card p { margin-top: 8px; color: var(--muted); }
+.card .label { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--orange); margin-bottom: 6px; }
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.steps li { display: grid; grid-template-columns: 44px 1fr; gap: 0 16px; align-items: start; }
+.step-num { grid-row: span 2; border: 1px solid #ff963a66; border-radius: 10px; background: #ff963a12; color: var(--orange); font-size: .78rem; font-weight: 800; display: grid; place-items: center; aspect-ratio: 1; }
+.steps strong { color: var(--text); font-size: 1rem; }
+.steps p { color: var(--muted); font-size: .9rem; margin-top: 3px; }
+.intake-grid { display: grid; gap: 10px; }
+.intake-row { display: grid; grid-template-columns: 220px 1fr; gap: 14px; align-items: start; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 14px 18px; }
+.intake-label { font-weight: 720; font-size: .9rem; color: var(--orange); line-height: 1.4; }
+.intake-detail { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+/* Safety — elevated for electrical: red border, brighter alert */
+.safety { border: 2px solid #c0392b; border-radius: 14px; background: #1a0d0d; padding: clamp(18px,2.5vw,28px); }
+.safety-title { font-size: 1rem; font-weight: 800; color: #ff6b6b; margin-bottom: 12px; display: flex; align-items: center; gap: 10px; }
+.safety-title::before { content: "⚠"; font-style: normal; }
+.safety-rule { background: #2a0d0d; border: 1px solid #8b2222; border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.safety-rule strong { color: #ff8585; display: block; margin-bottom: 4px; }
+.safety-rule p { color: #f5c6c6; font-size: .9rem; margin: 0; line-height: 1.5; }
+.safety-note { color: #f5c6c6; font-size: .88rem; margin-top: 12px; font-style: italic; }
+.checks { list-style: none; padding: 0; margin: 20px 0 0; display: grid; gap: 10px; }
+.checks li { color: var(--muted); font-size: .95rem; display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
+.checks li::before { content: ""; flex-shrink: 0; display: inline-block; width: 9px; height: 5px; border-left: 2px solid var(--orange); border-bottom: 2px solid var(--orange); transform: rotate(-45deg); margin-top: 7px; }
+.cta-band { background: radial-gradient(ellipse at center,#1d2e1a,transparent 70%), #0b1926; border-block: 1px solid #3a5c3444; text-align: center; }
+.cta-band h2 { font-size: clamp(28px,3.5vw,48px); }
+.cta-band p { color: var(--muted); margin-top: 12px; max-width: 52ch; margin-inline: auto; }
+.cta-band .actions { justify-content: center; margin-top: 28px; }
+.footer { padding: 40px 0; border-top: 1px solid var(--line); }
+.footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.footer-inner .fine { margin: 0; }
+.footer-inner nav { flex-wrap: wrap; }
+.footer-inner nav a { color: var(--muted); font-size: .88rem; }
+.footer-inner nav a:hover { color: var(--orange); }
+@media (max-width: 680px) {
+  .frame { width: calc(100% - 32px); }
+  .header-inner { min-height: 60px; }
+  nav { display: none; }
+  .two, .three { grid-template-columns: 1fr; }
+  .intake-row { grid-template-columns: 1fr; }
+  .intake-label { color: var(--text); }
+  .mobile-cta { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #07111bf5; border-top: 1px solid var(--line); display: grid; }
+}
+@media (min-width: 681px) { .mobile-cta { display: none; } }
+@media (max-width: 1000px) { .frame { width: calc(100% - 48px); } }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="header">
+  <div class="frame">
+    <div class="header-inner">
+      <a href="https://forgepipelineai.com" class="brand" aria-label="ForgePipeline AI home">
+        ForgePipeline<sup>AI</sup>
+      </a>
+      <nav aria-label="Site navigation">
+        <a href="https://forgepipelineai.com/#how-it-works">How it works</a>
+        <a href="https://forgepipelineai.com/pricing">Pricing</a>
+        <a href="https://app.forgepipelineai.com/auth/login">Log in</a>
+      </nav>
+      <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- Hero -->
+<section class="hero">
+  <div class="frame">
+    <div class="hero-inner">
+      <p class="eyebrow">AI Answering Service · Electrical</p>
+      <h1>Your electrical calls<em>answered 24/7.</em></h1>
+      <p class="lede">Tara picks up while you're in a panel, pulling wire, or finishing a rough-in. She asks the right questions, captures circuit and panel details, and texts you a summary — so you know exactly what you're walking into before you call back.</p>
+      <div class="actions">
+        <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+        <a href="https://forgepipelineai.com/#how-it-works" class="button outline">See how it works</a>
+      </div>
+      <p class="fine">No voicemail. No missed jobs. No annual contract.</p>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="section band" aria-labelledby="how-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="how-title">How it <em>works</em></h2>
+      <p>Four steps. No app required on your end.</p>
+    </div>
+    <ol class="steps" style="max-width:680px">
+      <li>
+        <span class="step-num">01</span>
+        <strong>Your customer calls</strong>
+        <p>Your existing number forwards to Tara — or we set up a new one. No number change required.</p>
+      </li>
+      <li>
+        <span class="step-num">02</span>
+        <strong>Tara answers immediately</strong>
+        <p>She introduces herself as your AI receptionist, tells the caller she's not a person, and gets to work collecting the right information.</p>
+      </li>
+      <li>
+        <span class="step-num">03</span>
+        <strong>She captures the job details</strong>
+        <p>What's out, what still works, what tripped, when it started — everything you need to triage before you call back or roll out.</p>
+      </li>
+      <li>
+        <span class="step-num">04</span>
+        <strong>You get a text</strong>
+        <p>Name, number, problem summary, panel notes. You call back when you're ready, with full context already in hand.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- What Tara captures -->
+<section class="section" aria-labelledby="intake-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="intake-title">What Tara captures <em>on every call</em></h2>
+      <p>Configured specifically for electrical — not a generic intake form.</p>
+    </div>
+    <div class="intake-grid">
+      <div class="intake-row">
+        <span class="intake-label">Which rooms or outlets lost power</span>
+        <span class="intake-detail">Specific rooms, floors, or areas. All outlets in a room, or just one? Partial or complete loss. Localized vs. building-wide outage.</span>
+      </div>
+      <div class="intake-row">
+        <span class="intake-label">What still works</span>
+        <span class="intake-detail">Lights on in other rooms? Specific circuits still live? Appliances running? Helps isolate the fault before dispatch.</span>
+      </div>
+      <div class="intake-row">
+        <span class="intake-label">When it started</span>
+        <span class="intake-detail">Just now, overnight, or ongoing for days. Sudden vs. gradual. After a storm, after a large appliance started, or no apparent cause.</span>
+      </div>
+      <div class="intake-row">
+        <span class="intake-label">Breaker trip frequency + what was running</span>
+        <span class="intake-detail">First time or recurring? What was plugged in or running when it tripped — microwave, dryer, AC, space heater, EV charger? Helps identify overloaded circuits vs. a wiring fault.</span>
+      </div>
+      <div class="intake-row">
+        <span class="intake-label">Panel upgrade or project timing</span>
+        <span class="intake-label" style="color:var(--muted); font-weight:400; font-size:.88rem">(new work / estimates)</span>
+        <span class="intake-detail">If the caller wants a panel upgrade, generator hookup, or wiring project — Tara captures scope, timing, and whether they need an estimate. Separates service calls from new work.</span>
+      </div>
+      <div class="intake-row">
+        <span class="intake-label">EV charger — parking, garage, existing charger</span>
+        <span class="intake-detail">Level 1 or Level 2 request? Garage or outdoor install? Existing wiring or new run? Panel capacity question? Captures enough for a quote callback without a site visit.</span>
+      </div>
+      <div class="intake-row">
+        <span class="intake-label">Tenant vs. owner, unit number</span>
+        <span class="intake-detail">Who is calling, what unit if applicable, and who authorizes the work — so you don't dispatch without access or owner sign-off.</span>
+      </div>
+    </div>
+
+    <!-- Safety — electrical gets elevated treatment -->
+    <div class="safety" style="margin-top:28px">
+      <p class="safety-title">Safety escalations — Tara stops and directs callers to 911 immediately</p>
+      <div class="safety-rule">
+        <strong>Sparks, burning smell, or a hot outlet / switch plate</strong>
+        <p>Tara immediately stops intake. She tells the caller to stop using the outlet or switch, not to reset any breaker, hang up, and call 911 now. She does not continue the conversation.</p>
+      </div>
+      <div class="safety-rule">
+        <strong>Smoke, visible fire, or electrical smell from a panel</strong>
+        <p>Same escalation — stop intake, leave the building, call 911 from outside. Tara does not advise on what to do with the panel.</p>
+      </div>
+      <p class="safety-note">Tara never gives repair instructions of any kind. She captures information only. No troubleshooting, no "try resetting the breaker," no electrical guidance.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Safeguards -->
+<section class="section band" aria-labelledby="safe-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="safe-title">Safe to <em>put on your line</em></h2>
+      <p>Tara is an intake receptionist, not an electrician. She knows the difference.</p>
+    </div>
+    <div class="grid two" style="max-width:860px">
+      <div class="card">
+        <p class="label">AI disclosure</p>
+        <h3>Tara always says she's an AI</h3>
+        <p>Every caller knows they're talking to an AI receptionist before sharing a single detail. No exceptions.</p>
+      </div>
+      <div class="card">
+        <p class="label">No repair advice — ever</p>
+        <h3>She never gives electrical instructions</h3>
+        <p>Tara captures information only. She never tells a caller to reset a breaker, check a fuse, or touch any electrical component.</p>
+      </div>
+      <div class="card">
+        <p class="label">Safety first</p>
+        <h3>Dangerous situations stop intake</h3>
+        <p>Sparks, burning smell, or a hot outlet ends the intake immediately. Tara directs the caller to 911 and stops the call.</p>
+      </div>
+      <div class="card">
+        <p class="label">Your control</p>
+        <h3>Every call logged in your portal</h3>
+        <p>Full transcript and summary available. You review, you decide, you call back. Nothing moves without you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Use cases -->
+<section class="section" aria-labelledby="cases-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="cases-title">Built for the calls <em>you're already getting</em></h2>
+    </div>
+    <div class="grid three">
+      <div class="card">
+        <p class="label">Service calls</p>
+        <h3>No power, tripped breaker, dead outlet</h3>
+        <p>Tara captures the circuit, what triggered it, what still works, and tenant vs. owner authorization. You call back knowing whether it's a service call or a bigger issue.</p>
+      </div>
+      <div class="card">
+        <p class="label">New work &amp; estimates</p>
+        <h3>Panel upgrades, generator hookups, rewires</h3>
+        <p>Tara captures scope, timing, and whether they need an estimate. You show up to quote with context already in hand.</p>
+      </div>
+      <div class="card">
+        <p class="label">EV charger installs</p>
+        <h3>Level 2 home charger requests</h3>
+        <p>Tara asks about parking setup, garage vs. outdoor, existing wiring, and panel capacity — enough for a quote callback without a site visit first.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="section cta-band" aria-labelledby="cta-title">
+  <div class="frame">
+    <h2 id="cta-title">Stop losing jobs to voicemail.</h2>
+    <p>Tara is ready to answer your electrical calls today. Setup takes less than a day.</p>
+    <div class="actions">
+      <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+    </div>
+    <p class="fine" style="margin-top:16px">Starting at $297/mo · No annual contract · Cancel anytime</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section band" aria-labelledby="faq-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="faq-title">Common questions</h2>
+    </div>
+    <div class="grid two" style="max-width:960px; gap:10px">
+      <details class="card">
+        <summary>Does Tara know what to ask for an electrical call?</summary>
+        <p>Yes. She's configured for electrical intake: which rooms lost power, what still works, trip history, what was running, panel or EV charger scope, and tenant vs. owner. Not a generic form.</p>
+      </details>
+      <details class="card">
+        <summary>Does Tara tell callers to reset their breaker?</summary>
+        <p>Never. Tara does not give electrical instructions of any kind. She captures information and routes it to you. All repair decisions stay with your licensed electrician.</p>
+      </details>
+      <details class="card">
+        <summary>What if someone calls about sparks or a burning smell?</summary>
+        <p>Tara immediately stops intake and tells the caller to hang up and call 911 now. She does not give electrical advice or continue the call.</p>
+      </details>
+      <details class="card">
+        <summary>Can I keep my current phone number?</summary>
+        <p>Yes. Your existing number stays. We help you route calls to Tara during setup. Nothing changes on your business cards, truck, or website.</p>
+      </details>
+      <details class="card">
+        <summary>What does the text look like?</summary>
+        <p>Name, phone number, problem description, circuit and panel details, tenant vs. owner, and any project scope notes — everything you need to triage before calling back.</p>
+      </details>
+      <details class="card">
+        <summary>Does it work after hours?</summary>
+        <p>Yes. Tara answers 24/7 — nights, weekends, holidays. Every call is captured and texted to you, no matter when it comes in.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="frame">
+    <div class="footer-inner">
+      <span class="brand">ForgePipeline<sup>AI</sup></span>
+      <nav aria-label="Footer navigation">
+        <a href="https://forgepipelineai.com/privacy-policy">Privacy</a>&ensp;·&ensp;
+        <a href="https://forgepipelineai.com/terms-of-service">Terms</a>&ensp;·&ensp;
+        <a href="https://forgepipelineai.com/sms-terms">SMS Terms</a>
+      </nav>
+      <p class="fine">© 2026 ForgePipeline AI · Tara is an AI receptionist. She is not a licensed electrician and does not provide electrical advice or repair instructions.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="mobile-cta">
+  <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+</div>
+
+<script src="/nav.js" defer></script>
+</body>
+</html>

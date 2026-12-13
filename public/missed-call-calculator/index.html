@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08131e">
+<meta name="description" content="Calculate how much revenue your contracting business loses to missed calls — and whether an AI receptionist pays for itself. Numbers stay on your screen. Nothing is sent to a server.">
+<title>Missed Call Revenue Calculator for Contractors | ForgePipeline AI</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://forgepipelineai.com/missed-call-calculator">
+<meta property="og:title" content="Missed Call Revenue Calculator — How Much Are You Losing?">
+<meta property="og:description" content="Find out how much revenue your contracting business is losing to missed calls. Numbers stay on your screen.">
+<meta property="og:image" content="https://forgepipelineai.com/assets/hero.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="https://forgepipelineai.com/assets/mark.webp">
+<link rel="canonical" href="https://forgepipelineai.com/missed-call-calculator">
+
+<!-- GA4 — events: calculator_used, example_loaded ONLY. Input values never sent. -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WZJEQ7NYPL"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-WZJEQ7NYPL');
+</script>
+<!-- Meta Pixel — custom events only, no input values -->
+<script>
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+  n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+  document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1154534504227942');
+  fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+  src="https://www.facebook.com/tr?id=1154534504227942&ev=PageView&noscript=1"></noscript>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08131e;
+  --panel: #101f2e;
+  --line: #2b3c4c;
+  --text: #f8fafc;
+  --muted: #bac8d6;
+  --orange: #FF6A00;
+  --green: #34c77b;
+  --max: 1200px;
+  --space: clamp(46px, 6vw, 85px);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+a, button, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #ffc58f; outline-offset: 4px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.08; }
+h1 { font-size: clamp(36px, 4.4vw, 68px); letter-spacing: -.066em; font-weight: 850; margin: 14px 0 18px; }
+h1 em { display: block; font-style: normal; color: var(--orange); }
+h2 { font-size: clamp(24px, 3vw, 42px); letter-spacing: -.05em; font-weight: 800; margin-bottom: 12px; }
+h3 { font-size: 1rem; letter-spacing: -.018em; font-weight: 720; }
+p { text-wrap: pretty; }
+em { color: var(--orange); font-style: normal; }
+.frame { width: min(var(--max), calc(100% - 80px)); margin-inline: auto; }
+.skip { position: fixed; z-index: 10; top: 10px; left: 10px; padding: 10px; background: var(--panel); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+/* Header */
+.header { border-bottom: 1px solid #ffffff18; background: #07111b; }
+.header-inner { display: flex; align-items: center; min-height: 68px; justify-content: space-between; gap: 20px; }
+.brand { font-size: 1rem; font-weight: 850; letter-spacing: -.04em; }
+.brand sup { font-size: .55em; }
+nav { display: flex; gap: clamp(14px, 2vw, 26px); color: var(--muted); font-size: .88rem; font-weight: 650; }
+nav a:hover { color: var(--orange); }
+.button { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; border-radius: 9px; padding: 9px 17px; font: 770 .88rem/1.25 system-ui, sans-serif; }
+.primary { background: linear-gradient(135deg, #ffaf63, #FF6A00); border: 1px solid #ffc389; color: #211204; box-shadow: 0 6px 22px #ef690922; }
+.primary:hover { background: #ffc082; }
+/* Hero */
+.hero { background: #07121e; border-bottom: 1px solid #9c512a44; padding-block: clamp(50px, 6vw, 86px); }
+.eyebrow { color: var(--orange); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; font-size: .7rem; margin-bottom: 10px; }
+.eyebrow::before { content: ""; display: inline-block; width: 7px; height: 10px; margin-right: 7px; background: currentColor; transform: skew(-17deg); vertical-align: -.07em; }
+.hero p.lede { color: var(--muted); font-size: clamp(15px, 1.5vw, 18px); max-width: 56ch; margin-top: 4px; }
+.privacy-note { display: inline-flex; align-items: center; gap: 7px; margin-top: 14px; font-size: .82rem; color: var(--muted); background: #0f1f30; border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; }
+.privacy-note::before { content: "🔒"; font-style: normal; }
+/* Main layout */
+.calc-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; padding-block: clamp(36px, 5vw, 70px); }
+/* Inputs panel */
+.inputs-panel { border: 1px solid var(--line); border-radius: 16px; background: linear-gradient(145deg, #142535, #0d1a27); padding: clamp(20px, 3vw, 32px); }
+.inputs-panel h2 { font-size: 1.15rem; font-weight: 760; letter-spacing: -.022em; margin-bottom: 24px; }
+/* Example presets */
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 28px; }
+.preset { border: 1px solid var(--line); border-radius: 10px; background: #0d1a27; padding: 10px 8px; text-align: center; cursor: pointer; font: 650 .78rem/1.3 system-ui, sans-serif; color: var(--muted); transition: border-color .15s, color .15s, background .15s; }
+.preset:hover { border-color: #5d7184; color: var(--text); }
+.preset.active { border-color: var(--orange); color: var(--text); background: #ff6a0010; }
+.preset-icon { font-size: 1.3rem; display: block; margin-bottom: 4px; }
+.preset-name { font-weight: 760; display: block; }
+/* Sliders */
+.field { margin-bottom: 22px; }
+.field:last-child { margin-bottom: 0; }
+.field-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.field-label { font-size: .9rem; font-weight: 720; }
+.field-value { font-size: 1.05rem; font-weight: 800; color: var(--orange); font-variant-numeric: tabular-nums; min-width: 80px; text-align: right; }
+input[type="range"] {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 6px; border-radius: 3px; outline: none; cursor: pointer;
+  background: linear-gradient(to right, var(--orange) 0%, var(--orange) var(--pct, 50%), #2b3c4c var(--pct, 50%), #2b3c4c 100%);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--orange); border: 2px solid #fff3; box-shadow: 0 2px 6px #0005;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--orange); border: 2px solid #fff3; box-shadow: 0 2px 6px #0005;
+}
+.field-hint { font-size: .78rem; color: #6a8099; margin-top: 5px; }
+/* Results panel */
+.results-panel { position: sticky; top: 20px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.results-header { background: #0b1724; border-bottom: 1px solid var(--line); padding: 18px 24px; }
+.results-header h2 { font-size: 1.1rem; font-weight: 760; letter-spacing: -.02em; margin: 0; }
+.results-body { padding: clamp(18px, 2.5vw, 28px); display: grid; gap: 14px; }
+/* Result rows */
+.result-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: #0d1a27; gap: 12px; }
+.result-row.highlight { border-color: #c0392b55; background: #1a0d0d; }
+.result-row.positive { border-color: #2d6b4a; background: #0d1f17; }
+.result-label { font-size: .9rem; color: var(--muted); line-height: 1.4; }
+.result-label strong { display: block; color: var(--text); font-weight: 720; margin-bottom: 2px; }
+.result-value { font-size: clamp(22px, 2.5vw, 32px); font-weight: 850; letter-spacing: -.05em; font-variant-numeric: tabular-nums; white-space: nowrap; color: #ff5a5a; flex-shrink: 0; }
+.result-row.positive .result-value { color: var(--green); }
+.result-row.neutral .result-value { color: var(--text); }
+/* Payback callout */
+.payback { background: radial-gradient(ellipse at top left, #1d3a26, transparent 65%), #0d1f17; border: 1px solid #2d6b4a; border-radius: 12px; padding: 18px 20px; }
+.payback-label { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--green); margin-bottom: 8px; }
+.payback-stat { font-size: clamp(18px, 2.2vw, 26px); font-weight: 850; letter-spacing: -.04em; line-height: 1.2; color: var(--text); }
+.payback-stat span { color: var(--green); }
+/* CTA in results */
+.results-cta { padding: 0 clamp(18px, 2.5vw, 28px) clamp(18px, 2.5vw, 28px); }
+.results-cta .button { width: 100%; }
+.results-cta p { font-size: .78rem; color: var(--muted); text-align: center; margin-top: 8px; }
+/* How we calculate */
+.methodology { background: radial-gradient(ellipse at top right,#192a39 0%,transparent 58%), #0b1926; border-block: 1px solid #ffffff12; padding-block: clamp(36px, 5vw, 60px); }
+.methodology .frame { max-width: 820px; }
+.methodology h2 { font-size: clamp(22px, 2.6vw, 36px); margin-bottom: 20px; }
+.method-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 20px; }
+.method-card { border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(145deg,#142535,#0d1a27); padding: 16px 18px; }
+.method-card .label { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--orange); margin-bottom: 6px; }
+.method-card p { font-size: .88rem; color: var(--muted); margin-top: 4px; }
+/* Footer */
+.footer { padding: 36px 0; border-top: 1px solid var(--line); }
+.footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.footer-inner .fine { margin: 0; font-size: .8rem; color: var(--muted); }
+.footer-inner nav a { color: var(--muted); font-size: .86rem; }
+.footer-inner nav a:hover { color: var(--orange); }
+/* Mobile */
+@media (max-width: 760px) {
+  .frame { width: calc(100% - 32px); }
+  nav { display: none; }
+  .calc-layout { grid-template-columns: 1fr; }
+  .results-panel { position: static; }
+  .presets { grid-template-columns: repeat(3, 1fr); }
+  .method-grid { grid-template-columns: 1fr; }
+  .mobile-cta { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #07111bf5; border-top: 1px solid var(--line); display: grid; }
+}
+@media (min-width: 761px) { .mobile-cta { display: none; } }
+@media (max-width: 1000px) { .frame { width: calc(100% - 48px); } }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="header">
+  <div class="frame">
+    <div class="header-inner">
+      <a href="https://forgepipelineai.com" class="brand">ForgePipeline<sup>AI</sup></a>
+      <nav>
+        <a href="https://forgepipelineai.com/ai-receptionist">AI Receptionist</a>
+        <a href="https://forgepipelineai.com/pricing">Pricing</a>
+        <a href="https://app.forgepipelineai.com/auth/login">Log in</a>
+      </nav>
+      <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<section class="hero">
+  <div class="frame">
+    <p class="eyebrow">Revenue Calculator</p>
+    <h1>How much are<em>missed calls costing you?</em></h1>
+    <p class="lede">Put in your numbers. See the revenue leaking out every month — and whether Tara pays for herself.</p>
+    <p class="privacy-note">Your numbers stay on this page. Nothing you enter is ever sent to a server or logged in analytics.</p>
+  </div>
+</section>
+
+<div class="frame">
+  <div class="calc-layout" id="calculator">
+
+    <!-- INPUTS -->
+    <section class="inputs-panel" aria-labelledby="inputs-heading">
+      <h2 id="inputs-heading">Your numbers</h2>
+
+      <!-- Example presets -->
+      <div role="group" aria-label="Load an example">
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:10px">Load an example or enter your own:</p>
+        <div class="presets">
+          <button class="preset" data-example="1" aria-pressed="false" type="button">
+            <span class="preset-icon">🔧</span>
+            <span class="preset-name">Plumbing</span>
+            <span>80 calls/mo · $450/job</span>
+          </button>
+          <button class="preset" data-example="2" aria-pressed="false" type="button">
+            <span class="preset-icon">🏠</span>
+            <span class="preset-name">Roofing</span>
+            <span>55 calls/mo · $4,200/job</span>
+          </button>
+          <button class="preset" data-example="3" aria-pressed="false" type="button">
+            <span class="preset-icon">🐛</span>
+            <span class="preset-name">Pest Control</span>
+            <span>140 calls/mo · $175/job</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Slider: calls per month -->
+      <div class="field">
+        <div class="field-header">
+          <label class="field-label" for="calls-per-month">Calls per month</label>
+          <span class="field-value" id="calls-display" aria-live="polite">80</span>
+        </div>
+        <input type="range" id="calls-per-month" min="10" max="500" step="5" value="80"
+          aria-label="Calls per month" aria-valuemin="10" aria-valuemax="500" aria-valuenow="80">
+        <p class="field-hint">Total inbound calls your business receives in a typical month</p>
+      </div>
+
+      <!-- Slider: miss rate -->
+      <div class="field">
+        <div class="field-header">
+          <label class="field-label" for="miss-rate">Calls you currently miss</label>
+          <span class="field-value" id="miss-display" aria-live="polite">40%</span>
+        </div>
+        <input type="range" id="miss-rate" min="5" max="80" step="5" value="40"
+          aria-label="Percentage of calls currently missed" aria-valuemin="5" aria-valuemax="80" aria-valuenow="40">
+        <p class="field-hint">Voicemail pickups, unanswered rings while you're on a job, after-hours calls</p>
+      </div>
+
+      <!-- Slider: average job value -->
+      <div class="field">
+        <div class="field-header">
+          <label class="field-label" for="job-value">Average job value</label>
+          <span class="field-value" id="job-display" aria-live="polite">$450</span>
+        </div>
+        <input type="range" id="job-value" min="50" max="8000" step="50" value="450"
+          aria-label="Average job value in dollars" aria-valuemin="50" aria-valuemax="8000" aria-valuenow="450">
+        <p class="field-hint">What a typical completed job brings in (not an estimate — an average invoice)</p>
+      </div>
+
+      <!-- Slider: close rate -->
+      <div class="field">
+        <div class="field-header">
+          <label class="field-label" for="close-rate">Callers who become customers</label>
+          <span class="field-value" id="close-display" aria-live="polite">35%</span>
+        </div>
+        <input type="range" id="close-rate" min="5" max="80" step="5" value="35"
+          aria-label="Percentage of callers who become paying customers" aria-valuemin="5" aria-valuemax="80" aria-valuenow="35">
+        <p class="field-hint">Out of every 10 people who call, how many turn into a paid job?</p>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="results-panel" aria-labelledby="results-heading" aria-live="polite">
+      <div class="results-header">
+        <h2 id="results-heading">What you're losing</h2>
+      </div>
+      <div class="results-body">
+        <div class="result-row highlight">
+          <div class="result-label">
+            <strong>Missed calls per month</strong>
+            Calls that reach voicemail or ring out
+          </div>
+          <div class="result-value" id="res-missed-calls">32</div>
+        </div>
+        <div class="result-row highlight">
+          <div class="result-label">
+            <strong>Jobs lost per month</strong>
+            Callers who hung up and called a competitor
+          </div>
+          <div class="result-value" id="res-jobs-lost">11</div>
+        </div>
+        <div class="result-row highlight">
+          <div class="result-label">
+            <strong>Revenue lost per month</strong>
+            At your average job value
+          </div>
+          <div class="result-value" id="res-monthly-loss">$5,040</div>
+        </div>
+        <div class="result-row highlight">
+          <div class="result-label">
+            <strong>Revenue lost per year</strong>
+            If nothing changes
+          </div>
+          <div class="result-value" id="res-annual-loss">$60,480</div>
+        </div>
+
+        <div class="payback" id="payback-box">
+          <p class="payback-label">Tara pays for herself if she recovers</p>
+          <p class="payback-stat" id="payback-stat">
+            Just <span id="payback-calls">1</span> call per month
+          </p>
+          <p style="font-size:.82rem;color:#7ab89a;margin-top:6px" id="payback-detail">
+            1 recovered job × $450 = $450 &gt; $297/mo Starter plan
+          </p>
+        </div>
+
+        <div class="result-row positive">
+          <div class="result-label">
+            <strong>Potential monthly recovery</strong>
+            If Tara answers every missed call
+          </div>
+          <div class="result-value" id="res-recovery">$5,040</div>
+        </div>
+        <div class="result-row positive">
+          <div class="result-label">
+            <strong>Net gain after Tara (est.)</strong>
+            Recovery minus $297/mo Starter plan
+          </div>
+          <div class="result-value" id="res-net-gain">$4,743</div>
+        </div>
+      </div>
+      <div class="results-cta">
+        <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">
+          Stop losing these jobs — book a setup call
+        </a>
+        <p>Starting at $297/mo · No annual contract</p>
+      </div>
+    </section>
+
+  </div><!-- /calc-layout -->
+</div>
+
+<!-- Methodology -->
+<section class="methodology" aria-labelledby="method-title">
+  <div class="frame">
+    <h2 id="method-title">How we calculate this</h2>
+    <p style="color:var(--muted);max-width:60ch">The math is straightforward. No hidden multipliers or inflated assumptions. Here's exactly what each output represents.</p>
+    <div class="method-grid">
+      <div class="method-card">
+        <p class="label">Missed calls / month</p>
+        <h3>Calls × miss rate</h3>
+        <p>Your total monthly call volume multiplied by the percentage you're not answering in real time.</p>
+      </div>
+      <div class="method-card">
+        <p class="label">Jobs lost / month</p>
+        <h3>Missed calls × close rate</h3>
+        <p>Assumes callers who reach voicemail behave the same as callers you do answer. Conservative — real hangup rates are typically higher.</p>
+      </div>
+      <div class="method-card">
+        <p class="label">Revenue lost / month</p>
+        <h3>Jobs lost × average job value</h3>
+        <p>Jobs lost multiplied by your average invoice. This is foregone revenue, not profit — your margin on a recovered job is higher.</p>
+      </div>
+      <div class="method-card">
+        <p class="label">Tara payback</p>
+        <h3>Plan cost ÷ job value</h3>
+        <p>How many recovered jobs per month it takes to cover the Starter plan ($297/mo). Usually less than one job for most trades.</p>
+      </div>
+    </div>
+    <p style="font-size:.82rem;color:#4a6070;margin-top:20px">
+      Assumption: 85% of callers who reach voicemail do not leave a message or call back. Source: industry studies on voicemail abandonment in service businesses. Your actual numbers may vary.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="frame">
+    <div class="footer-inner">
+      <span class="brand">ForgePipeline<sup>AI</sup></span>
+      <nav>
+        <a href="https://forgepipelineai.com/privacy-policy">Privacy</a>&ensp;·&ensp;
+        <a href="https://forgepipelineai.com/terms-of-service">Terms</a>&ensp;·&ensp;
+        <a href="https://forgepipelineai.com/sms-terms">SMS Terms</a>
+      </nav>
+      <p class="fine">© 2026 ForgePipeline AI · Numbers you enter stay on this page and are never transmitted.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="mobile-cta">
+  <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+</div>
+
+<script>
+/* =====================================================================
+   MISSED CALL CALCULATOR
+   Privacy rule: input values are NEVER sent to analytics.
+   Allowed GA4 events: calculator_used, example_loaded (no value params)
+   Allowed Meta events: calculator_used, example_loaded (no value params)
+   ===================================================================== */
+
+const TARA_COST = 297; // Starter plan
+
+// Presets — values are defined here, never collected from user and sent to analytics
+const EXAMPLES = {
+  1: { calls: 80,  missRate: 40, jobValue: 450,  closeRate: 35, name: 'plumbing'    },
+  2: { calls: 55,  missRate: 50, jobValue: 4200, closeRate: 20, name: 'roofing'     },
+  3: { calls: 140, missRate: 35, jobValue: 175,  closeRate: 55, name: 'pest_control' }
+};
+
+// ---- DOM refs ----
+const sliders = {
+  calls:    document.getElementById('calls-per-month'),
+  miss:     document.getElementById('miss-rate'),
+  job:      document.getElementById('job-value'),
+  close:    document.getElementById('close-rate')
+};
+const displays = {
+  calls:    document.getElementById('calls-display'),
+  miss:     document.getElementById('miss-display'),
+  job:      document.getElementById('job-display'),
+  close:    document.getElementById('close-display')
+};
+const outputs = {
+  missedCalls:  document.getElementById('res-missed-calls'),
+  jobsLost:     document.getElementById('res-jobs-lost'),
+  monthlyLoss:  document.getElementById('res-monthly-loss'),
+  annualLoss:   document.getElementById('res-annual-loss'),
+  recovery:     document.getElementById('res-recovery'),
+  netGain:      document.getElementById('res-net-gain'),
+  paybackStat:  document.getElementById('payback-stat'),
+  paybackDetail:document.getElementById('payback-detail'),
+  paybackCalls: document.getElementById('payback-calls')
+};
+
+// ---- Formatting helpers ----
+function fmt$(n)  { return '$' + Math.round(n).toLocaleString(); }
+function fmtN(n)  { return Math.round(n).toLocaleString(); }
+
+// ---- Update slider gradient ----
+function updateTrack(input) {
+  const pct = ((input.value - input.min) / (input.max - input.min)) * 100;
+  input.style.setProperty('--pct', pct + '%');
+}
+
+// ---- Update all displays ----
+function updateDisplays() {
+  displays.calls.textContent = fmtN(+sliders.calls.value);
+  displays.miss.textContent  = sliders.miss.value + '%';
+  displays.job.textContent   = fmt$(+sliders.job.value);
+  displays.close.textContent = sliders.close.value + '%';
+
+  ['calls','miss','job','close'].forEach(k => {
+    updateTrack(sliders[k]);
+    sliders[k].setAttribute('aria-valuenow', sliders[k].value);
+  });
+}
+
+// ---- Core calculation — no values sent to analytics ----
+function calculate() {
+  const calls     = +sliders.calls.value;
+  const missRate  = +sliders.miss.value / 100;
+  const jobValue  = +sliders.job.value;
+  const closeRate = +sliders.close.value / 100;
+
+  const missedCalls  = calls * missRate;
+  const jobsLost     = missedCalls * closeRate;
+  const monthlyLoss  = jobsLost * jobValue;
+  const annualLoss   = monthlyLoss * 12;
+  const recovery     = monthlyLoss;              // full upside if all missed calls answered
+  const netGain      = recovery - TARA_COST;
+
+  // Payback: how many jobs needed to cover plan cost
+  const jobsNeeded   = Math.ceil(TARA_COST / jobValue);
+
+  outputs.missedCalls.textContent  = fmtN(missedCalls);
+  outputs.jobsLost.textContent     = fmtN(jobsLost);
+  outputs.monthlyLoss.textContent  = fmt$(monthlyLoss);
+  outputs.annualLoss.textContent   = fmt$(annualLoss);
+  outputs.recovery.textContent     = fmt$(recovery);
+  outputs.netGain.textContent      = netGain >= 0 ? fmt$(netGain) : '-' + fmt$(Math.abs(netGain));
+  outputs.netGain.style.color      = netGain >= 0 ? 'var(--green)' : '#ff5a5a';
+
+  outputs.paybackCalls.textContent = jobsNeeded;
+  outputs.paybackStat.innerHTML    =
+    'Just <span id="payback-calls">' + jobsNeeded + '</span> recovered job' +
+    (jobsNeeded === 1 ? '' : 's') + ' per month';
+  outputs.paybackDetail.textContent =
+    jobsNeeded + ' job' + (jobsNeeded === 1 ? '' : 's') + ' × ' + fmt$(jobValue) +
+    ' = ' + fmt$(jobsNeeded * jobValue) + ' > $' + TARA_COST + '/mo Starter plan';
+}
+
+// ---- Analytics — ONLY allowed events, NO input values ----
+
+// Debounce: fire calculator_used at most once per 2s of slider interaction
+let calcUsedTimer = null;
+function fireCalculatorUsed() {
+  if (calcUsedTimer) return;
+  calcUsedTimer = setTimeout(function() {
+    // GA4: event name only — no parameters containing input values
+    if (typeof gtag === 'function') {
+      gtag('event', 'calculator_used');
+    }
+    // Meta: custom event name only — no properties containing input values
+    if (typeof fbq === 'function') {
+      fbq('trackCustom', 'calculator_used');
+    }
+    calcUsedTimer = null;
+  }, 2000);
+}
+
+// example_loaded: fired when a preset button is clicked
+// Only sends the preset's slug name (a constant we control, not user-entered data)
+function fireExampleLoaded(exampleName) {
+  if (typeof gtag === 'function') {
+    // example_name is the trade slug ('plumbing', 'roofing', 'pest_control') — not user input
+    gtag('event', 'example_loaded', { example_name: exampleName });
+  }
+  if (typeof fbq === 'function') {
+    fbq('trackCustom', 'example_loaded', { example_name: exampleName });
+  }
+}
+
+// ---- Slider event handlers ----
+Object.values(sliders).forEach(function(slider) {
+  slider.addEventListener('input', function() {
+    updateDisplays();
+    calculate();
+    clearActivePresets();
+    fireCalculatorUsed();
+  });
+});
+
+// ---- Preset buttons ----
+function clearActivePresets() {
+  document.querySelectorAll('.preset').forEach(function(btn) {
+    btn.classList.remove('active');
+    btn.setAttribute('aria-pressed', 'false');
+  });
+}
+
+document.querySelectorAll('.preset').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    const ex = EXAMPLES[btn.dataset.example];
+    if (!ex) return;
+
+    clearActivePresets();
+    btn.classList.add('active');
+    btn.setAttribute('aria-pressed', 'true');
+
+    // Apply preset values to sliders
+    sliders.calls.value = ex.calls;
+    sliders.miss.value  = ex.missRate;
+    sliders.job.value   = ex.jobValue;
+    sliders.close.value = ex.closeRate;
+
+    updateDisplays();
+    calculate();
+
+    // Fire example_loaded with trade name constant (not user input)
+    fireExampleLoaded(ex.name);
+  });
+});
+
+// ---- Init ----
+updateDisplays();
+calculate();
+</script>
+<script src="/nav.js" defer></script>
+</body>
+</html>

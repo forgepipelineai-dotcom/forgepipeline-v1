@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08131e">
+<meta name="description" content="Tara is an AI receptionist for contractors and home service companies. She answers calls 24/7, captures job details, and texts you a summary — so you never lose a job to voicemail again.">
+<title>AI Receptionist for Contractors — Tara by ForgePipeline AI</title>
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://forgepipelineai.com/ai-receptionist">
+<meta property="og:title" content="AI Receptionist for Contractors — Tara by ForgePipeline AI">
+<meta property="og:description" content="Tara answers your calls 24/7, captures job details, and texts you a summary — so you never lose a job to voicemail again.">
+<meta property="og:image" content="https://forgepipelineai.com/assets/hero.webp">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI Receptionist for Contractors — Tara by ForgePipeline AI">
+<meta name="twitter:description" content="Tara answers your calls 24/7, captures job details, and texts you a summary — so you never lose a job to voicemail again.">
+<meta name="twitter:image" content="https://forgepipelineai.com/assets/hero.webp">
+<link rel="icon" href="https://forgepipelineai.com/assets/mark.webp">
+<link rel="canonical" href="https://forgepipelineai.com/ai-receptionist">
+
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Tara — AI Receptionist by ForgePipeline AI",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "description": "AI receptionist for contractors and home service companies. Answers calls 24/7, captures trade-specific job details, texts the owner a summary, and books callbacks.",
+    "url": "https://forgepipelineai.com/ai-receptionist",
+    "offers": {
+      "@type": "Offer",
+      "priceCurrency": "USD",
+      "price": "297",
+      "priceSpecification": {
+        "@type": "UnitPriceSpecification",
+        "billingDuration": "P1M"
+      }
+    },
+    "provider": {
+      "@type": "Organization",
+      "name": "ForgePipeline AI",
+      "url": "https://forgepipelineai.com",
+      "telephone": "+14709343444"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is an AI receptionist?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "An AI receptionist answers your business calls automatically, asks the right intake questions for your trade, and delivers a text summary to you — without voicemail, without a human operator, and without a monthly staffing cost. Tara by ForgePipeline AI is built specifically for contractors and home service companies."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How is Tara different from a voicemail or call center?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Voicemail loses jobs — most callers hang up. A human call center costs $800–$2,000/mo and uses a generic script. Tara answers instantly, 24/7, with trade-specific intake questions configured for your business — at a fraction of the cost."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Tara tell callers she's an AI?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Every single call. Tara introduces herself as an AI receptionist before collecting any information. This is not configurable — it's built into every call."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What trades does Tara support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Roofing, HVAC, plumbing, electrical, pest control, tree service, water restoration, and more. Each trade has its own configured intake questions and safety escalation rules."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What does setup look like?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You book a setup call, we configure Tara for your trade and business name, and you route your calls to her — usually via a simple call forward on your existing number. Most setups complete in under a day."
+        }
+      }
+    ]
+  }
+]
+</script>
+
+<!-- Google Analytics GA4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-WZJEQ7NYPL"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-WZJEQ7NYPL');
+</script>
+<!-- Meta Pixel -->
+<script>
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+  n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+  n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+  t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+  document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', '1154534504227942');
+  fbq('track', 'PageView');
+</script>
+<noscript><img height="1" width="1" style="display:none"
+  src="https://www.facebook.com/tr?id=1154534504227942&ev=PageView&noscript=1"></noscript>
+
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #08131e;
+  --panel: #101f2e;
+  --line: #2b3c4c;
+  --text: #f8fafc;
+  --muted: #bac8d6;
+  --orange: #FF6A00;
+  --max: 1240px;
+  --space: clamp(46px, 6vw, 85px);
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 24px; }
+body { margin: 0; font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+a, button, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid #ffc58f; outline-offset: 4px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.06; }
+h1 { font-size: clamp(44px, 5.5vw, 90px); letter-spacing: -.074em; font-weight: 850; margin: 14px 0 20px; }
+h1 em { display: block; font-style: normal; color: var(--orange); }
+h2 { font-size: clamp(30px, 3.8vw, 56px); letter-spacing: -.052em; font-weight: 800; margin-bottom: 14px; }
+h3 { font-size: 1.12rem; letter-spacing: -.022em; font-weight: 720; }
+p { text-wrap: pretty; }
+em, .accent { color: var(--orange); font-style: normal; }
+.frame { width: min(var(--max), calc(100% - 80px)); margin-inline: auto; }
+.skip { position: fixed; z-index: 10; top: 10px; left: 10px; padding: 10px; background: var(--panel); transform: translateY(-200%); }
+.skip:focus { transform: none; }
+/* Header */
+.header { position: relative; z-index: 2; border-bottom: 1px solid #ffffff18; background: #07111b; }
+.header-inner { display: flex; align-items: center; min-height: 72px; gap: 20px; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 1rem; font-weight: 850; letter-spacing: -.04em; }
+.brand sup { font-size: .55em; }
+nav { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); color: var(--muted); font-size: .9rem; font-weight: 650; }
+nav a:hover { color: var(--orange); }
+.button { display: inline-flex; justify-content: center; align-items: center; min-height: 46px; border-radius: 9px; padding: 10px 18px; font: 770 .9rem/1.25 system-ui, sans-serif; text-align: center; }
+.primary { background: linear-gradient(135deg, #ffaf63, #FF6A00); border: 1px solid #ffc389; color: #211204; box-shadow: 0 7px 26px #ef690929; }
+.primary:hover { background: #ffc082; }
+.outline { background: #091624bf; border: 1px solid #5d7184; color: var(--text); }
+.outline:hover { border-color: var(--orange); }
+/* Hero */
+.hero { background: #07121e; border-bottom: 1px solid #9c512a44; padding-block: clamp(64px, 8vw, 110px); }
+.hero-inner { max-width: 760px; }
+.eyebrow { color: var(--orange); font-weight: 800; text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; line-height: 1.45; margin-bottom: 12px; }
+.eyebrow::before { content: ""; display: inline-block; width: 8px; height: 11px; margin-right: 8px; background: currentColor; transform: skew(-17deg); vertical-align: -.07em; }
+.lede { color: var(--muted); font-size: clamp(16px, 1.65vw, 21px); line-height: 1.55; max-width: 60ch; margin-top: 4px; }
+.actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 26px; }
+.fine { font-size: .82rem; color: var(--muted); margin-top: 10px; }
+/* Sections */
+.section { padding-block: var(--space); }
+.band { background: radial-gradient(ellipse at top right,#192a39 0%,transparent 58%), #0b1926; border-block: 1px solid #ffffff12; }
+.heading { margin-bottom: clamp(26px, 3.5vw, 44px); }
+.heading > p { color: var(--muted); font-size: clamp(15px, 1.5vw, 18px); margin-top: 10px; max-width: 60ch; }
+.grid { display: grid; gap: 14px; }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg,#142535,#0d1a27); padding: clamp(16px,2vw,24px); }
+.card p { margin-top: 8px; color: var(--muted); }
+.card .label { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--orange); margin-bottom: 6px; }
+/* Compare table */
+.compare { width: 100%; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: .9rem; }
+.compare th, .compare td { padding: 13px 18px; text-align: left; border-top: 1px solid var(--line); }
+.compare thead th { border-top: none; font-weight: 720; color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .07em; }
+.compare tbody th { font-weight: 600; color: var(--muted); }
+.compare tbody tr > :first-child { border-right: 1px solid var(--line); }
+.compare .yes { color: var(--orange); font-weight: 800; }
+.compare .no { color: #4a5e6e; }
+/* Steps */
+.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.steps li { display: grid; grid-template-columns: 44px 1fr; gap: 0 16px; align-items: start; }
+.step-num { grid-row: span 2; border: 1px solid #ff963a66; border-radius: 10px; background: #ff963a12; color: var(--orange); font-size: .78rem; font-weight: 800; display: grid; place-items: center; aspect-ratio: 1; }
+.steps strong { color: var(--text); font-size: 1rem; }
+.steps p { color: var(--muted); font-size: .9rem; margin-top: 3px; }
+/* Trade links */
+.trade-links { display: grid; gap: 10px; }
+.trade-link { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); transition: border-color .15s; }
+.trade-link:hover { border-color: var(--orange); }
+.trade-link-info strong { display: block; font-size: .97rem; }
+.trade-link-info span { color: var(--muted); font-size: .86rem; }
+.trade-link-arrow { color: var(--orange); font-size: 1.1rem; flex-shrink: 0; }
+/* Stat callouts */
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.stat { text-align: center; padding: clamp(20px,3vw,36px) clamp(16px,2vw,24px); border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg,#142535,#0d1a27); }
+.stat-num { font-size: clamp(38px, 5vw, 64px); font-weight: 850; letter-spacing: -.06em; color: var(--orange); line-height: 1; }
+.stat-label { color: var(--muted); font-size: .88rem; margin-top: 8px; }
+/* Pricing card */
+.pricing-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.pricing-card { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg,#142535,#0d1a27); padding: clamp(18px,2.5vw,30px); display: flex; flex-direction: column; }
+.pricing-card.featured { border-color: var(--orange); box-shadow: inset 0 3px var(--orange), 0 9px 30px #ff6a0018; }
+.pricing-card .plan-name { font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--orange); margin-bottom: 10px; }
+.pricing-card .price { font-size: clamp(32px,3.5vw,46px); font-weight: 850; letter-spacing: -.06em; line-height: 1; }
+.pricing-card .price small { font-size: .72rem; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+.pricing-card p { color: var(--muted); font-size: .9rem; margin-top: 10px; margin-bottom: 20px; }
+.pricing-card .button { width: 100%; margin-top: auto; }
+/* CTA */
+.cta-band { background: radial-gradient(ellipse at center,#1d2e1a,transparent 70%), #0b1926; border-block: 1px solid #3a5c3444; text-align: center; }
+.cta-band h2 { font-size: clamp(28px,3.5vw,50px); }
+.cta-band p { color: var(--muted); margin-top: 12px; max-width: 52ch; margin-inline: auto; }
+.cta-band .actions { justify-content: center; margin-top: 28px; }
+/* Footer */
+.footer { padding: 40px 0; border-top: 1px solid var(--line); }
+.footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.footer-inner .fine { margin: 0; }
+.footer-inner nav a { color: var(--muted); font-size: .88rem; }
+.footer-inner nav a:hover { color: var(--orange); }
+/* Mobile */
+@media (max-width: 680px) {
+  .frame { width: calc(100% - 32px); }
+  .header-inner { min-height: 60px; }
+  nav { display: none; }
+  .two, .three, .four, .stats, .pricing-cards { grid-template-columns: 1fr; }
+  .mobile-cta { position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: #07111bf5; border-top: 1px solid var(--line); display: grid; }
+}
+@media (min-width: 681px) { .mobile-cta { display: none; } }
+@media (max-width: 1000px) {
+  .frame { width: calc(100% - 48px); }
+  .four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pricing-cards { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="header">
+  <div class="frame">
+    <div class="header-inner">
+      <a href="https://forgepipelineai.com" class="brand" aria-label="ForgePipeline AI home">
+        ForgePipeline<sup>AI</sup>
+      </a>
+      <nav aria-label="Site navigation">
+        <a href="#how-it-works">How it works</a>
+        <a href="#trades">By trade</a>
+        <a href="#pricing">Pricing</a>
+        <a href="https://app.forgepipelineai.com/auth/login">Log in</a>
+      </nav>
+      <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- Hero -->
+<section class="hero">
+  <div class="frame">
+    <div class="hero-inner">
+      <p class="eyebrow">AI Receptionist · Contractors &amp; Home Services</p>
+      <h1>Your calls answered.<em>Every time. 24/7.</em></h1>
+      <p class="lede">Tara is an AI receptionist built for contractors and home service companies. She picks up when you can't, asks the right questions for your trade, and texts you a job summary before you call back. No voicemail. No missed jobs. No staffing cost.</p>
+      <div class="actions">
+        <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+        <a href="#how-it-works" class="button outline">See how it works</a>
+      </div>
+      <p class="fine">Starting at $297/mo · No annual contract · Setup in under a day</p>
+    </div>
+  </div>
+</section>
+
+<!-- Stats -->
+<section class="section band" aria-label="Why it matters">
+  <div class="frame">
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-num">85%</div>
+        <p class="stat-label">of callers who reach voicemail hang up and call a competitor</p>
+      </div>
+      <div class="stat">
+        <div class="stat-num">24/7</div>
+        <p class="stat-label">Tara answers — nights, weekends, holidays, mid-job</p>
+      </div>
+      <div class="stat">
+        <div class="stat-num">&lt;1s</div>
+        <p class="stat-label">Average time to answer. No hold music. No queue.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it works -->
+<section class="section" id="how-it-works" aria-labelledby="how-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="how-title">How it <em>works</em></h2>
+      <p>Simple for you. Invisible to your customers.</p>
+    </div>
+    <ol class="steps" style="max-width:700px">
+      <li>
+        <span class="step-num">01</span>
+        <strong>Your customer calls your number</strong>
+        <p>Your existing number forwards to Tara — or we set up a new line. Nothing changes on your truck, website, or business cards.</p>
+      </li>
+      <li>
+        <span class="step-num">02</span>
+        <strong>Tara answers immediately</strong>
+        <p>She introduces herself as an AI receptionist for your business, tells every caller she's not a person, and gets to work.</p>
+      </li>
+      <li>
+        <span class="step-num">03</span>
+        <strong>She asks the right questions for your trade</strong>
+        <p>Plumbing, electrical, roofing, pest, tree, water restoration — each trade has its own configured intake. Not a generic script.</p>
+      </li>
+      <li>
+        <span class="step-num">04</span>
+        <strong>You get a text</strong>
+        <p>Caller name, number, problem summary, and all the job details. You call back knowing exactly what you're walking into.</p>
+      </li>
+      <li>
+        <span class="step-num">05</span>
+        <strong>Everything is logged in your portal</strong>
+        <p>Full call transcript and summary. You review, you decide, you schedule. Nothing moves without you.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<!-- Tara vs alternatives -->
+<section class="section band" aria-labelledby="compare-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="compare-title">Tara vs. the <em>alternatives</em></h2>
+      <p>Why contractors choose an AI receptionist over what they were doing before.</p>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="compare" aria-label="Comparison: Tara vs voicemail vs human answering service">
+        <thead>
+          <tr>
+            <th scope="col">Feature</th>
+            <th scope="col">Tara (AI)</th>
+            <th scope="col">Voicemail</th>
+            <th scope="col">Human service</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Answers immediately, 24/7</th>
+            <td class="yes">✓ Always</td>
+            <td class="no">Callers hang up</td>
+            <td class="no">Hold time varies</td>
+          </tr>
+          <tr>
+            <th scope="row">Trade-specific intake questions</th>
+            <td class="yes">✓ Configured per trade</td>
+            <td class="no">None</td>
+            <td class="no">Generic script</td>
+          </tr>
+          <tr>
+            <th scope="row">Safety escalation protocol</th>
+            <td class="yes">✓ Built in</td>
+            <td class="no">None</td>
+            <td class="no">Varies by operator</td>
+          </tr>
+          <tr>
+            <th scope="row">AI disclosure on every call</th>
+            <td class="yes">✓ Every call</td>
+            <td class="no">N/A</td>
+            <td class="no">Not applicable</td>
+          </tr>
+          <tr>
+            <th scope="row">Text summary to owner</th>
+            <td class="yes">✓ Instant</td>
+            <td class="no">Manual review</td>
+            <td class="no">Email only, usually</td>
+          </tr>
+          <tr>
+            <th scope="row">Monthly cost</th>
+            <td class="yes">$297–$997</td>
+            <td class="no">Free (but costs jobs)</td>
+            <td class="no">$800–$2,000+</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- By trade -->
+<section class="section" id="trades" aria-labelledby="trades-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="trades-title">Configured for <em>your trade</em></h2>
+      <p>Each trade has its own intake questions, safety rules, and escalation paths. Not a one-size script.</p>
+    </div>
+    <div class="trade-links">
+      <a href="https://forgepipelineai.com/plumbing-answering-service" class="trade-link">
+        <div class="trade-link-info">
+          <strong>🔧 Plumbing</strong>
+          <span>Water source, flow status, fixtures, hot water scope, sewer backup, tenant/owner authorization</span>
+        </div>
+        <span class="trade-link-arrow">→</span>
+      </a>
+      <a href="https://forgepipelineai.com/electrical-answering-service" class="trade-link">
+        <div class="trade-link-info">
+          <strong>⚡ Electrical</strong>
+          <span>Rooms out, what still works, breaker trip + load, panel/EV charger scope, tenant/owner</span>
+        </div>
+        <span class="trade-link-arrow">→</span>
+      </a>
+      <a href="https://forgepipelineai.com/home-services-answering-service#pest-control" class="trade-link">
+        <div class="trade-link-info">
+          <strong>🐛 Pest Control</strong>
+          <span>What pest, where, severity, recurring vs. one-time, tenant/owner</span>
+        </div>
+        <span class="trade-link-arrow">→</span>
+      </a>
+      <a href="https://forgepipelineai.com/home-services-answering-service#tree-service" class="trade-link">
+        <div class="trade-link-info">
+          <strong>🌲 Tree Service</strong>
+          <span>Standing or down, location, what's blocked, power lines, service type</span>
+        </div>
+        <span class="trade-link-arrow">→</span>
+      </a>
+      <a href="https://forgepipelineai.com/home-services-answering-service#water-restoration" class="trade-link">
+        <div class="trade-link-info">
+          <strong>💧 Water Restoration</strong>
+          <span>When, which rooms, still coming in, source, insurance claim status</span>
+        </div>
+        <span class="trade-link-arrow">→</span>
+      </a>
+      <a href="https://forgepipelineai.com/#industries" class="trade-link">
+        <div class="trade-link-info">
+          <strong>🏠 Roofing, HVAC, and more</strong>
+          <span>Storm damage, active leaks, no heat/no AC, emergency tarping — plus any trade we can configure</span>
+        </div>
+        <span class="trade-link-arrow">→</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Safeguards -->
+<section class="section band" aria-labelledby="safe-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="safe-title">Safe to <em>put on your line</em></h2>
+      <p>Tara is an intake receptionist. These rules aren't optional.</p>
+    </div>
+    <div class="grid four">
+      <div class="card">
+        <p class="label">Disclosure</p>
+        <h3>Always identifies as AI</h3>
+        <p>Every call, before any intake begins. Non-negotiable.</p>
+      </div>
+      <div class="card">
+        <p class="label">Safety</p>
+        <h3>Dangerous situations stop intake</h3>
+        <p>Sparks, gas smells, downed lines, allergic reactions — Tara stops and routes to 911.</p>
+      </div>
+      <div class="card">
+        <p class="label">No advice</p>
+        <h3>She never diagnoses or instructs</h3>
+        <p>No repair tips, no troubleshooting, no treatment guidance. That's your tech's job.</p>
+      </div>
+      <div class="card">
+        <p class="label">Audit trail</p>
+        <h3>Every call logged</h3>
+        <p>Full transcript and summary in your portal. You have the record. You make the calls.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Pricing -->
+<section class="section" id="pricing" aria-labelledby="pricing-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="pricing-title">Simple <em>pricing</em></h2>
+      <p>No per-minute fees. No per-call charges. One flat monthly rate.</p>
+    </div>
+    <div class="pricing-cards">
+      <div class="pricing-card">
+        <p class="plan-name">Starter</p>
+        <div class="price">$297<small>/mo</small></div>
+        <p>One trade line. 500 minutes included. Perfect for a solo operator or small crew who wants to stop missing calls.</p>
+        <a href="https://cal.com/trevorgreen" class="button outline" target="_blank" rel="noopener">Book a setup call</a>
+      </div>
+      <div class="pricing-card featured">
+        <p class="plan-name">Growth</p>
+        <div class="price">$597<small>/mo</small></div>
+        <p>Multi-trade or multi-location. Priority setup and configuration. Most growing companies start here.</p>
+        <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+      </div>
+      <div class="pricing-card">
+        <p class="plan-name">Professional</p>
+        <div class="price">$997<small>/mo</small></div>
+        <p>High-volume operations. Advanced intake configuration. Dedicated onboarding and support.</p>
+        <a href="https://cal.com/trevorgreen" class="button outline" target="_blank" rel="noopener">Book a setup call</a>
+      </div>
+    </div>
+    <p class="fine" style="margin-top:18px">All plans include AI disclosure on every call, trade-specific intake, safety escalation protocol, text summaries, and portal access. No annual contract.</p>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="section cta-band" aria-labelledby="cta-title">
+  <div class="frame">
+    <h2 id="cta-title">Ready to stop missing calls?</h2>
+    <p>Setup takes less than a day. Book a call and we'll configure Tara for your trade and business name.</p>
+    <div class="actions">
+      <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+    </div>
+    <p class="fine" style="margin-top:16px">Starting at $297/mo · No annual contract · Cancel anytime</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="section band" aria-labelledby="faq-title">
+  <div class="frame">
+    <div class="heading">
+      <h2 id="faq-title">Common questions</h2>
+    </div>
+    <div class="grid two" style="max-width:960px; gap:10px">
+      <details class="card">
+        <summary>What is an AI receptionist?</summary>
+        <p>An AI receptionist answers your business calls automatically, asks trade-specific intake questions, and delivers a text summary to you — without voicemail, without a human operator, and without a monthly staffing cost.</p>
+      </details>
+      <details class="card">
+        <summary>How is this different from voicemail?</summary>
+        <p>Voicemail loses jobs — most callers hang up. Tara answers instantly, engages the caller, captures the job details, and texts you a summary. The job is on your radar before you even know they called.</p>
+      </details>
+      <details class="card">
+        <summary>Does Tara tell callers she's an AI?</summary>
+        <p>Yes. Every single call, before any intake begins. This is built into every call and cannot be disabled.</p>
+      </details>
+      <details class="card">
+        <summary>Can I keep my existing phone number?</summary>
+        <p>Yes. Your number stays on your truck, website, and business cards. We set up call forwarding during your setup call — no number change required.</p>
+      </details>
+      <details class="card">
+        <summary>What trades does Tara support?</summary>
+        <p>Plumbing, electrical, pest control, tree service, water restoration, roofing, HVAC, and more. Each trade has its own configured intake and safety escalation rules.</p>
+      </details>
+      <details class="card">
+        <summary>How long does setup take?</summary>
+        <p>Most setups complete in under a day. Book a setup call, we configure Tara for your trade and business, you set up call forwarding, and you're live.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div class="frame">
+    <div class="footer-inner">
+      <span class="brand">ForgePipeline<sup>AI</sup></span>
+      <nav aria-label="Footer navigation">
+        <a href="https://forgepipelineai.com/privacy-policy">Privacy</a>&ensp;·&ensp;
+        <a href="https://forgepipelineai.com/terms-of-service">Terms</a>&ensp;·&ensp;
+        <a href="https://forgepipelineai.com/sms-terms">SMS Terms</a>
+      </nav>
+      <p class="fine">© 2026 ForgePipeline AI · Tara is an AI receptionist. She does not provide trade advice or repair instructions.</p>
+    </div>
+  </div>
+</footer>
+
+<div class="mobile-cta">
+  <a href="https://cal.com/trevorgreen" class="button primary" target="_blank" rel="noopener">Book a setup call</a>
+</div>
+
+<script src="/nav.js" defer></script>
+</body>
+</html>
