@@ -10,6 +10,7 @@ const NAV = [
   { href: '/dashboard/calls', label: 'Calls', icon: IconPhone },
   { href: '/dashboard/messages', label: 'Messages', icon: IconMessages },
   { href: '/dashboard/leads', label: 'Leads & Pipeline', icon: IconLeads },
+  { href: '/dashboard/quick-3t', label: 'Quick 3T', icon: IconLightning },
   { href: '/dashboard/appointments', label: 'Appointments', icon: IconCalendar },
   { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings },
   { href: '/dashboard/m1', label: 'Approved Prices', icon: IconPriceTag },
@@ -52,6 +53,9 @@ function IconLayers() {
 }
 function IconUsers() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M16 3.13a4 4 0 0 1 0 7.75M21 21v-2a4 4 0 0 0-3-3.87"/></svg>;
+}
+function IconLightning() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>;
 }
 function IconHelp() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>;
