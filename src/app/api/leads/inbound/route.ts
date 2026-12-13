@@ -394,17 +394,27 @@ export async function POST(req: NextRequest) {
       : [];
     const consentText = body.consent_text ? String(body.consent_text).slice(0, 500) : '';
     const pageUrl = body.page_url ? String(body.page_url).slice(0, 300) : '';
-    appendWaitlistRow({
-      timestamp: new Date().toISOString(),
-      name,
-      business: body.business ? String(body.business).slice(0, 200) : null,
-      email,
-      phone: phone_e164,
-      roles,
-      consentText,
-      pageUrl,
-      leadId,
-    }).catch((err) => console.error('[Sheets] waitlist append error (non-fatal):', err));
+    // Await Sheets write (with timeout) — fire-and-forget truncated by Vercel after response
+    try {
+      await Promise.race([
+        appendWaitlistRow({
+          timestamp: new Date().toISOString(),
+          name,
+          business: body.business ? String(body.business).slice(0, 200) : null,
+          email,
+          phone: phone_e164,
+          roles,
+          consentText,
+          pageUrl,
+          leadId,
+        }),
+        new Promise<void>((_, reject) =>
+          setTimeout(() => reject(new Error('Sheets write timeout')), 8000)
+        ),
+      ]);
+    } catch (err) {
+      console.error('[Sheets] waitlist append error (non-fatal):', err);
+    }
   }
 
   // ── GHL sync (fire-and-forget) ────────────────────────────────────────────
