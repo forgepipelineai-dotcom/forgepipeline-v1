@@ -81,7 +81,7 @@ function buildPreview(name: string, trade: string, look?: string): string {
   if (firstName) demoParams.set('for', firstName);
   if (trade) demoParams.set('trade', trade);
   // avatar= always included; default 1 if not specified
-  demoParams.set('avatar', (look && Number(look) >= 1 && Number(look) <= 13) ? look : '1');
+  demoParams.set('avatar', (look && Number(look) >= 1 && Number(look) <= 13) ? look : '2'); // 2 matches 3t-header.jpg
   demoParams.set('utm_source', '3t');
   demoParams.set('utm_campaign', 'founding');
   const demoLink = `https://forgepipeline.online/tara?${demoParams.toString()}`;

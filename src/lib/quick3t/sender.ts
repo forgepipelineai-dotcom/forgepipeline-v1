@@ -59,7 +59,7 @@ function buildDemoLink(name?: string | null, trade?: string | null, look?: numbe
   if (name) params.set('for', name.split(' ')[0]); // first name only
   if (trade) params.set('trade', trade.toLowerCase());
   // avatar= always included (default 1 if not specified) per 2026-12-12 spec
-  const avatar = (look && look >= 1 && look <= 13) ? look : 1;
+  const avatar = (look && look >= 1 && look <= 13) ? look : 2; // 2 matches 3t-header.jpg (curly auburn hair, glasses)
   params.set('avatar', String(avatar));
   params.set('utm_source', '3t');
   params.set('utm_campaign', 'founding');
