@@ -58,7 +58,9 @@ function buildDemoLink(name?: string | null, trade?: string | null, look?: numbe
   const params = new URLSearchParams();
   if (name) params.set('for', name.split(' ')[0]); // first name only
   if (trade) params.set('trade', trade.toLowerCase());
-  if (look && look >= 1 && look <= 13) params.set('look', String(look));
+  // avatar= always included (default 1 if not specified) per 2026-12-12 spec
+  const avatar = (look && look >= 1 && look <= 13) ? look : 1;
+  params.set('avatar', String(avatar));
   params.set('utm_source', '3t');
   params.set('utm_campaign', 'founding');
   const qs = params.toString();

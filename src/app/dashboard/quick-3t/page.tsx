@@ -80,7 +80,8 @@ function buildPreview(name: string, trade: string, look?: string): string {
   const demoParams = new URLSearchParams();
   if (firstName) demoParams.set('for', firstName);
   if (trade) demoParams.set('trade', trade);
-  if (look && Number(look) >= 1) demoParams.set('avatar', look);
+  // avatar= always included; default 1 if not specified
+  demoParams.set('avatar', (look && Number(look) >= 1 && Number(look) <= 13) ? look : '1');
   demoParams.set('utm_source', '3t');
   demoParams.set('utm_campaign', 'founding');
   const demoLink = `https://forgepipeline.online/tara?${demoParams.toString()}`;
