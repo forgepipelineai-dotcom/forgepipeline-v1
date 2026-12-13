@@ -109,7 +109,7 @@ export interface TwilioMissedCall {
 }
 
 export interface PricingPlan {
-  id: 'starter' | 'pro' | 'agency';
+  id: 'starter' | 'pro' | 'agency' | 'founding';
   name: string;
   price: number;
   interval: 'month' | 'year';

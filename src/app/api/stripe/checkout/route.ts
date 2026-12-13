@@ -7,7 +7,7 @@ import { createCheckoutSession, createStripeCustomer, PRICING_PLANS } from '@/li
 import { requireEnv } from '@/lib/env';
 
 const checkoutSchema = z.object({
-  plan: z.enum(['starter', 'pro', 'agency']),
+  plan: z.enum(['starter', 'pro', 'agency', 'founding']),
   successUrl: z.string().url().optional(),
   cancelUrl: z.string().url().optional(),
   couponId: z.string().optional(),
@@ -17,7 +17,7 @@ function getBaseUrl(request: NextRequest) {
   return process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
 }
 
-function getPriceId(planId: 'starter' | 'pro' | 'agency') {
+function getPriceId(planId: 'starter' | 'pro' | 'agency' | 'founding') {
   const plan = PRICING_PLANS.find((entry) => entry.id === planId);
   if (!plan) {
     throw new Error(`Unknown plan: ${planId}`);

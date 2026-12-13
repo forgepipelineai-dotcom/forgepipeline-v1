@@ -160,6 +160,24 @@ function extractFromTranscript(transcript: ELTranscriptItem[] | undefined): {
   return result;
 }
 
+// ─── PII Redaction ───────────────────────────────────────────────────────────
+// Redacts SSNs, credit card numbers, EINs, and insurance policy number patterns
+// from transcript text before storage. Applied to all transcript text.
+function redactPII(text: string | null | undefined): string | null | undefined {
+  if (!text) return text;
+  return text
+    // SSN: 123-45-6789 or 123456789
+    .replace(/\b(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{4})\b/g, '[SSN REDACTED]')
+    // Credit card: 16 digits (with spaces or dashes)
+    .replace(/\b(\d{4}[\s\-]?){3}\d{4}\b/g, '[CARD REDACTED]')
+    // EIN: 12-3456789
+    .replace(/\b\d{2}[\-]?\d{7}\b/g, '[EIN REDACTED]')
+    // Bank routing: 9 digits (conservative — only flag if near routing keywords)
+    .replace(/(?:routing|account|acct)[^\d]*\b(\d{8,17})\b/gi, (m, n) => m.replace(n, '[ACCT REDACTED]'))
+    // Policy numbers: common patterns (letters+digits, 8-16 chars)
+    .replace(/(?:policy|claim|member)[^\d]*\b([A-Z0-9]{6,16})\b/gi, (m, n) => m.replace(n, '[POLICY REDACTED]'));
+}
+
 // ─── Upsert (same logic as inbound route) ────────────────────────────────────
 
 async function upsertLead(data: {
@@ -264,14 +282,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, skipped: 'no_contact_info' });
   }
 
-  const notes = summary ? `ElevenLabs summary: ${summary}` : null;
+  // Apply PII redaction to summary and need before storing
+  const redactedSummary = redactPII(summary);
+  const redactedNeed = redactPII(need);
+  const notes = redactedSummary ? `ElevenLabs summary: ${redactedSummary}` : null;
 
   const leadId = await upsertLead({
     source: 'phone',
     name,
     phone_e164,
     email: normalEmail,
-    need,
+    need: redactedNeed,
     notes,
   });
 

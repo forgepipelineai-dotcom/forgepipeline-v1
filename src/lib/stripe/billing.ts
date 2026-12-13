@@ -19,6 +19,30 @@ export function getStripe() {
 
 export const PRICING_PLANS: PricingPlan[] = [
   {
+    // Founding member rate — $197/mo for 12 months, then auto-moves to Starter ($297/mo).
+    // Trial is set at customer go-live (not at checkout). Card collected at signup, billing
+    // deferred until go-live date + 14 days via subscription trial_end.
+    id: 'founding',
+    name: 'Founding',
+    price: 197,
+    interval: 'month',
+    stripePriceId: process.env.STRIPE_FOUNDING_PRICE_ID ?? '',
+    features: [
+      'Everything in Starter',
+      'Rate locked for 12 months',
+      '14-day free trial from go-live',
+      '500 included minutes/month',
+      '$0.25/min overage',
+      'Priority setup support',
+    ],
+    limits: {
+      locations: 1,
+      contacts: 500,
+      messagesPerMonth: 1000,
+      teamMembers: 2,
+    },
+  },
+  {
     id: 'starter',
     name: 'Starter',
     price: 297,
@@ -126,7 +150,13 @@ export async function createCheckoutSession({
     cancel_url: cancelUrl,
     metadata: { organizationId },
     subscription_data: {
-      trial_period_days: 14,
+      // Trial period is NOT set at checkout.
+      // For Founding plan: trial_end is set to go-live date + 14 days when Tara is
+      // activated for this customer (via POST /api/subscriptions/set-trial-end).
+      // For standard plans: trial starts at checkout (14 days).
+      ...(priceId === (process.env.STRIPE_FOUNDING_PRICE_ID ?? 'FOUNDING_NOT_SET')
+        ? {} // No auto-trial for Founding — set at go-live
+        : { trial_period_days: 14 }),
       metadata: { organizationId },
     },
     ...(couponId
