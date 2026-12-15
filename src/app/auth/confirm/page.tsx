@@ -20,47 +20,60 @@ function ConfirmInner() {
   const supabase = createClientComponentClient();
 
   const tokenHash = params.get('token_hash') ?? '';
+  const pkceCode = params.get('code') ?? '';  // PKCE flow from built-in Supabase email
   const type = (params.get('type') as 'recovery' | 'signup' | 'invite') ?? 'recovery';
+  const hasToken = !!(tokenHash || pkceCode);
 
   const [mode, setMode] = useState<'button' | 'code' | 'verifying' | 'error'>('button');
   const [manualCode, setManualCode] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // If no token_hash, redirect to portal login
+  // If no token at all, redirect to portal login
   useEffect(() => {
-    if (!tokenHash && mode === 'button') {
+    if (!hasToken && mode === 'button') {
       router.replace('/portal/login');
     }
-  }, [tokenHash, mode, router]);
+  }, [hasToken, mode, router]);
 
-  const verify = useCallback(async (hash: string, useHash: boolean) => {
+  const verify = useCallback(async () => {
     setMode('verifying');
     setErrorMsg('');
     try {
-      const { error } = useHash
-        ? await supabase.auth.verifyOtp({ token_hash: hash, type })
-        : await supabase.auth.verifyOtp({ token: hash, type, email: '' }); // manual 6-digit
+      let error: { message: string } | null = null;
 
-      if (error) throw error;
+      if (pkceCode) {
+        // PKCE flow: exchange the auth code for a session (only on button click, not on load)
+        const result = await supabase.auth.exchangeCodeForSession(pkceCode);
+        error = result.error;
+      } else if (tokenHash) {
+        // token_hash flow (custom email template with scanner-safe link)
+        const result = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
+        error = result.error;
+      } else if (manualCode.length >= 6) {
+        // Manual 6-digit backup code — use token_hash if we have it
+        const result = tokenHash
+          ? await supabase.auth.verifyOtp({ token_hash: tokenHash, type })
+          : await supabase.auth.verifyOtp({ token: manualCode, type, email: '' });
+        error = result.error;
+      }
+
+      if (error) throw new Error(error.message);
       router.push('/portal/reset');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'The link has expired or already been used.';
-      setErrorMsg(msg.includes('expired') || msg.includes('invalid')
+      setErrorMsg(msg.includes('expired') || msg.includes('invalid') || msg.includes('consumed')
         ? 'This link has expired or was already used. Request a new one from the sign-in page.'
         : msg);
       setMode('error');
     }
-  }, [supabase, type, router]);
+  }, [supabase, type, tokenHash, pkceCode, manualCode, router]);
 
-  const handleContinue = () => verify(tokenHash, true);
+  const handleContinue = () => verify();
 
   const handleCodeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (manualCode.length !== 6) return;
-    // For manual code, we need the email — get it from session or ask
-    // Simple approach: use token_hash verify (same token, different presentation)
-    // The 6-digit code maps to the same token_hash server-side
-    await verify(tokenHash, true); // server maps code → token_hash automatically
+    if (manualCode.length < 6) return;
+    await verify();
   };
 
   return (

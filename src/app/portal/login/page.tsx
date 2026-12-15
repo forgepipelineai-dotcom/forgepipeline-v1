@@ -226,7 +226,9 @@ export default function LoginPage() {
     if (!resetEmail) return;
     // Send reset — same message whether email exists or not (security)
     await supabase.auth.resetPasswordForEmail(resetEmail, {
-      redirectTo: `${window.location.origin}/auth/reset-password`,
+      redirectTo: `${window.location.origin}/auth/confirm`,
+      // /auth/confirm is a click-through page that prevents link scanners from burning the code.
+      // The user sees a 'Continue' button; only their click exchanges the PKCE code.
     }).catch(() => {});
     setModal('reset-sent');
   }, [resetEmail, supabase]);
