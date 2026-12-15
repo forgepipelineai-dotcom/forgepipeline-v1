@@ -160,7 +160,7 @@ function next8amET(): string {
 
 // ─── Twilio Send ──────────────────────────────────────────────────────────────
 
-const HEADER_IMAGE_URL = 'https://forgepipeline.online/tara/img/3t-header.jpg';
+const HEADER_IMAGE_URL = 'https://forgepipelineai.com/assets/img/tara03-avatar-mms.jpg'; // Tara-03 (latin, decision: 2026-12-15)
 
 async function twilioSend(to: string, body: string): Promise<string> {
   const encoded = new URLSearchParams({
