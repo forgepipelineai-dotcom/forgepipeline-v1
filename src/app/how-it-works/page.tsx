@@ -117,7 +117,7 @@ export default function HowItWorksPage() {
         <h2 className="font-black text-3xl text-white mb-4">Ready to never miss a lead again?</h2>
         <p className="mb-8" style={{ color: MUTED }}>14-day free trial. Setup in under 48 hours. Cancel anytime.</p>
         <Link
-          href="/auth/register"
+          href="https://cal.com/trevorgreen/30min"
           className="inline-block font-bold text-base px-8 py-4 rounded-xl"
           style={{ background: ORANGE, color: '#0B1220', boxShadow: '0 4px 24px #FF6A0040' }}
         >

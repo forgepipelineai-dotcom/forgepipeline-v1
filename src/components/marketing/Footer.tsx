@@ -23,7 +23,7 @@ export function MarketingFooter() {
           <ul className="space-y-3 text-sm text-[#94A3B8]">
             <li><Link href="/how-it-works" className="hover:text-white transition">How it works</Link></li>
             <li><Link href="/pricing" className="hover:text-white transition">Pricing</Link></li>
-            <li><Link href="/auth/register" className="hover:text-white transition">Start free trial</Link></li>
+            <li><Link href="https://cal.com/trevorgreen/30min" className="hover:text-white transition">Start free trial</Link></li>
             <li><Link href="/auth/login" className="hover:text-white transition">Log in</Link></li>
           </ul>
         </div>

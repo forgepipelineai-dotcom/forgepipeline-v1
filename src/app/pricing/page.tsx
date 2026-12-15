@@ -51,7 +51,7 @@ const plans = [
       'Email support',
     ],
     cta: FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call',
-    ctaHref: FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen',
+    ctaHref: 'https://cal.com/trevorgreen/30min',
     highlight: false,
     badge: null,
   },
@@ -72,7 +72,7 @@ const plans = [
       'Priority support',
     ],
     cta: FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call',
-    ctaHref: FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen',
+    ctaHref: 'https://cal.com/trevorgreen/30min',
     highlight: true,
     badge: 'Most popular',
   },
@@ -90,7 +90,7 @@ const plans = [
       'Dedicated account manager',
     ],
     cta: FLAGS.SECURITY_GATE_SIGNED ? 'Start 14-day free trial' : 'Book a setup call',
-    ctaHref: FLAGS.SECURITY_GATE_SIGNED ? '/auth/register' : 'https://cal.com/trevorgreen',
+    ctaHref: 'https://cal.com/trevorgreen/30min',
     highlight: false,
     badge: null,
   },
@@ -158,7 +158,7 @@ export default function PricingPage() {
               </ul>
 
               <Link
-                href={plan.ctaHref ?? '/auth/register'}
+                href={plan.ctaHref ?? 'https://cal.com/trevorgreen/30min'}
                 className="block w-full text-center font-bold py-3.5 rounded-xl text-sm transition"
                 style={
                   plan.highlight

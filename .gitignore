@@ -38,3 +38,7 @@ docs/
 .env.local.prod
 .env*
 vercel.json
+.test-org-ids.json
+.env.local.secret
+.env.local.real
+.env.production.real

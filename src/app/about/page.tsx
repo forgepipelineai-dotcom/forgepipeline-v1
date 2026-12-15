@@ -127,7 +127,7 @@ export default function AboutPage() {
 
         <div className="mt-12 text-center">
           <Link
-            href="/auth/register"
+            href="https://cal.com/trevorgreen/30min"
             className="inline-block font-bold text-base px-8 py-4 rounded-xl"
             style={{ background: ORANGE, color: '#0B1220', boxShadow: '0 4px 24px #FF6A0040' }}
           >

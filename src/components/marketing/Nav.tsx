@@ -54,7 +54,7 @@ export function MarketingNav() {
             Log in
           </Link>
           <Link
-            href="/auth/register"
+            href="https://cal.com/trevorgreen/30min"
             className="text-sm font-bold px-5 py-2 rounded-lg transition"
             style={{ background: '#FF6A00', color: '#0B1220', boxShadow: '0 2px 12px #FF6A0040' }}
           >
@@ -99,7 +99,7 @@ export function MarketingNav() {
           <div className="pt-2 border-t border-[#2D3E56] flex flex-col gap-3">
             <Link href="/auth/login" onClick={() => setOpen(false)} className="text-base text-[#94A3B8]">Log in</Link>
             <Link
-              href="/auth/register"
+              href="https://cal.com/trevorgreen/30min"
               onClick={() => setOpen(false)}
               className="text-center font-bold py-3 rounded-lg text-sm"
               style={{ background: '#FF6A00', color: '#0B1220' }}

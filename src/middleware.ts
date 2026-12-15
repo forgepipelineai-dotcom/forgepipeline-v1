@@ -25,7 +25,7 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getSession();
 
   if (!session) {
-    const loginUrl = new URL('/auth/login', request.url);
+    const loginUrl = new URL('/portal/login', request.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);
   }

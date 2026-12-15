@@ -1,0 +1,1568 @@
+'use client';
+
+// ForgePipeline AI — Client Portal
+// Mobile-first PWA. Design spec V3.1.
+
+import React, {
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from 'react';
+import { useRouter } from 'next/navigation';
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
+import s from './portal.module.css';
+import { registerPushSubscription } from '@/lib/push/subscribe';
+import {
+  format,
+  startOfMonth,
+  endOfMonth,
+  startOfWeek,
+  endOfWeek,
+  eachDayOfInterval,
+  isSameDay,
+  isSameMonth,
+  addMonths,
+  subMonths,
+  addWeeks,
+  subWeeks,
+  startOfYear,
+  endOfYear,
+  eachMonthOfInterval,
+  getDaysInMonth,
+  getDate,
+  parseISO,
+  isToday,
+  addYears,
+  subYears,
+} from 'date-fns';
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+type LeadStatus =
+  | 'NEW'
+  | 'CONTACTED'
+  | 'QUALIFIED'
+  | 'PROPOSAL'
+  | 'CLOSED_WON'
+  | 'CLOSED_LOST'
+  | 'UNQUALIFIED';
+
+type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+type CalMode = 'Week' | 'Month' | 'Year';
+type TabRoot = 'home' | 'leads' | 'calendar' | 'profile';
+
+interface Activity {
+  id: string;
+  type: string;
+  description: string;
+  createdAt: string;
+  metadata?: Record<string, unknown>;
+}
+
+interface CallLog {
+  id: string;
+  // recordingUrl is NEVER sent to client — fetch signed URL via /api/portal/leads/[id]/recording
+  transcription?: string | null;
+  duration: number;
+  occurredAt: string;
+  hasRecording?: boolean; // server indicates recording exists, but URL is not sent
+}
+
+interface Lead {
+  id: string;
+  name: string | null;
+  phone: string;
+  email?: string | null;
+  jobType?: string | null;
+  jobDescription?: string | null;
+  status: LeadStatus;
+  priority: Priority;
+  estimatedValue?: number | null;
+  createdAt: string;
+  updatedAt: string;
+  activities?: Activity[];
+  calls?: CallLog[];
+}
+
+interface PortalStats {
+  monthlyRecovered: number;
+  lastMonthRecovered: number;
+  vsLastMonthPct: number;
+  callsAnswered: number;
+  openLeadCount: number;
+  minutesUsed: number;
+  minutesCap: number;
+  orgName: string;
+  orgPhone?: string;
+  plan: string;
+  planStatus: string;
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+function priorityLabel(p: Priority): string {
+  const map: Record<Priority, string> = {
+    URGENT: 'Emergency',
+    HIGH: 'High',
+    MEDIUM: 'Normal',
+    LOW: 'Normal',
+  };
+  return map[p] || 'Normal';
+}
+
+function statusLabel(s: LeadStatus): string {
+  const map: Record<LeadStatus, string> = {
+    NEW: 'New',
+    CONTACTED: 'Contacted',
+    QUALIFIED: 'Qualified',
+    PROPOSAL: 'Quoted',
+    CLOSED_WON: 'Won',
+    CLOSED_LOST: 'Lost',
+    UNQUALIFIED: 'Unqualified',
+  };
+  return map[s] || s;
+}
+
+function relativeTime(dateStr: string): string {
+  const d = new Date(dateStr);
+  const diff = Date.now() - d.getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return format(d, 'MMM d');
+}
+
+function fmtMoney(n: number): string {
+  if (n >= 1000) return `$${(n / 1000).toFixed(1)}k`;
+  return `$${Math.round(n).toLocaleString()}`;
+}
+
+function getLeadBadgeClass(p: Priority, cssModule: typeof s): string {
+  if (p === 'URGENT') return cssModule.badgeUrgent;
+  if (p === 'HIGH') return cssModule.badgeHigh;
+  if (p === 'MEDIUM') return cssModule.badgeMedium;
+  return cssModule.badgeLow;
+}
+
+function getStatusBadgeClass(st: LeadStatus, cssModule: typeof s): string {
+  if (st === 'CLOSED_WON') return `${cssModule.badge} ${cssModule.badgeWon}`;
+  if (st === 'CLOSED_LOST') return `${cssModule.badge} ${cssModule.badgeLost}`;
+  if (st === 'NEW') return `${cssModule.badge} ${cssModule.badgeNew}`;
+  return `${cssModule.badge} ${cssModule.badgeStatus}`;
+}
+
+const LEAD_STATUSES: { key: LeadStatus; label: string }[] = [
+  { key: 'NEW', label: 'New' },
+  { key: 'CONTACTED', label: 'Contacted' },
+  { key: 'QUALIFIED', label: 'Qualified' },
+  { key: 'PROPOSAL', label: 'Quoted' },
+  { key: 'CLOSED_WON', label: 'Won' },
+  { key: 'CLOSED_LOST', label: 'Lost' },
+];
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+
+function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 2800);
+    return () => clearTimeout(t);
+  }, [onDone]);
+  return (
+    <div className={s.toastContainer}>
+      <div className={s.toast}>{message}</div>
+    </div>
+  );
+}
+
+// ─── Icons (inline SVG) ───────────────────────────────────────────────────────
+
+const HomeIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" strokeLinecap="round" strokeLinejoin="round" />
+    <polyline points="9 22 9 12 15 12 15 22" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const LeadsIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="9" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const CalendarIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <rect x="3" y="4" width="18" height="18" rx="2" ry="2" strokeLinecap="round" strokeLinejoin="round" />
+    <line x1="16" y1="2" x2="16" y2="6" strokeLinecap="round" strokeLinejoin="round" />
+    <line x1="8" y1="2" x2="8" y2="6" strokeLinecap="round" strokeLinejoin="round" />
+    <line x1="3" y1="10" x2="21" y2="10" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const ProfileIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+    <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="12" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const BellIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M13.73 21a2 2 0 01-3.46 0" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const PhoneIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .84h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 8.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const MessageIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const CheckIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const SearchIcon = () => (
+  <svg className={s.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
+  </svg>
+);
+const ChevronDownIcon = ({ open }: { open: boolean }) => (
+  <svg
+    className={`${s.foldChevron} ${open ? s.open : ''}`}
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+  >
+    <polyline points="6 9 12 15 18 9" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const ChevronLeftIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <polyline points="15 18 9 12 15 6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const ChevronRightIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <polyline points="9 18 15 12 9 6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const MicIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" strokeLinecap="round" />
+    <path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+const ExternalLinkIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+// ─── Won Modal ────────────────────────────────────────────────────────────────
+
+function WonModal({
+  lead,
+  onConfirm,
+  onCancel,
+}: {
+  lead: Lead;
+  onConfirm: (amount: number) => void;
+  onCancel: () => void;
+}) {
+  const [amount, setAmount] = useState(
+    lead.estimatedValue ? String(lead.estimatedValue) : ''
+  );
+
+  return (
+    <div className={s.modalOverlay} onClick={onCancel}>
+      <div className={s.modal} onClick={(e) => e.stopPropagation()}>
+        <div className={s.modalTitle}>🎉 Mark as Won!</div>
+        <div className={s.modalDesc}>
+          How much did this job bring in? Enter the job value for{' '}
+          <strong>{lead.name || lead.phone}</strong>.
+        </div>
+        <input
+          className={s.modalInput}
+          type="number"
+          placeholder="$0"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          autoFocus
+        />
+        <div className={s.modalActions}>
+          <button className={s.btnCancel} onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            className={s.btnConfirmWon}
+            onClick={() => {
+              const val = parseFloat(amount);
+              if (val > 0) onConfirm(val);
+            }}
+            disabled={!amount || parseFloat(amount) <= 0}
+          >
+            Confirm Win ✓
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Lead Detail Sheet ────────────────────────────────────────────────────────
+
+function LeadDetailSheet({
+  lead,
+  onClose,
+  onStatusChange,
+  onMarkWon,
+  onToast,
+}: {
+  lead: Lead;
+  onClose: () => void;
+  onStatusChange: (id: string, status: LeadStatus) => void;
+  onMarkWon: (lead: Lead) => void;
+  onToast: (msg: string) => void;
+}) {
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [showBilling, setShowBilling] = useState(false);
+  const [showDisclosure, setShowDisclosure] = useState(false);
+
+  // Check recording consent disclosure
+  useEffect(() => {
+    const seen = localStorage.getItem('seen_recording_disclosure');
+    if (!seen) {
+      setShowDisclosure(true);
+      localStorage.setItem('seen_recording_disclosure', '1');
+    }
+  }, []);
+
+  const latestCall = lead.calls?.[0];
+  const [signedRecordingUrl, setSignedRecordingUrl] = React.useState<string | null>(null);
+  const hasRecording = !!latestCall?.hasRecording;
+
+  // Fetch signed URL when lead detail opens (never store the URL longer than needed)
+  React.useEffect(() => {
+    if (!lead || !latestCall?.hasRecording) { setSignedRecordingUrl(null); return; }
+    let cancelled = false;
+    fetch(`/api/portal/leads/${lead.id}/recording`)
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (!cancelled && d?.signedUrl) setSignedRecordingUrl(d.signedUrl); })
+      .catch(() => {});
+    // Clear signed URL after expiry (5 min)
+    const t = setTimeout(() => setSignedRecordingUrl(null), 4.5 * 60 * 1000);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [lead?.id, latestCall?.hasRecording]);
+
+  // Map Prisma status to display stepper steps
+  const stepperSteps: { key: LeadStatus; label: string }[] = [
+    { key: 'NEW', label: 'New' },
+    { key: 'CONTACTED', label: 'Contacted' },
+    { key: 'PROPOSAL', label: 'Quoted' },
+    { key: 'CLOSED_WON', label: 'Won' },
+    { key: 'CLOSED_LOST', label: 'Lost' },
+  ];
+
+  const currentStepIdx = stepperSteps.findIndex((st) => st.key === lead.status);
+
+  function handleCall() {
+    if (lead.phone) {
+      window.location.href = `tel:${lead.phone}`;
+    }
+  }
+
+  function handleText() {
+    onToast('💬 Texting customers is coming soon');
+  }
+
+  return (
+    <div className={s.sheetOverlay} onClick={onClose}>
+      <div className={s.sheet} onClick={(e) => e.stopPropagation()}>
+        {/* Handle bar */}
+        <div className={s.sheetHandle}>
+          <div className={s.sheetPill} />
+          <button className={s.sheetClose} onClick={onClose}>
+            ✕
+          </button>
+        </div>
+
+        <div className={s.sheetBody}>
+          {/* Recording consent disclosure */}
+          {showDisclosure && (
+            <div className={s.disclosureBanner}>
+              📞 Calls are recorded for quality. Reply STOP to opt out.
+            </div>
+          )}
+
+          {/* Lead name + meta */}
+          <div className={s.sheetLeadName}>{lead.name || lead.phone}</div>
+          <div className={s.sheetMeta}>
+            <span className={`${s.badge} ${getLeadBadgeClass(lead.priority, s)}`}>
+              {priorityLabel(lead.priority)}
+            </span>
+            <span className={getStatusBadgeClass(lead.status, s)}>
+              {statusLabel(lead.status)}
+            </span>
+          </div>
+
+          {lead.phone && (
+            <div className={s.sheetPhone}>
+              <PhoneIcon />
+              <span>{lead.phone}</span>
+            </div>
+          )}
+
+          {lead.jobDescription && (
+            <div className={s.sheetDesc}>{lead.jobDescription}</div>
+          )}
+
+          {/* 3 action buttons */}
+          <div className={s.actionRow}>
+            <button className={s.btnPrimary} onClick={handleCall}>
+              <span className={s.btnIcon}>📞</span>
+              Call
+            </button>
+            <button className={s.btnSecondary} onClick={handleText}>
+              <span className={s.btnIcon}>💬</span>
+              Text
+              <span className={s.comingSoon}>coming soon</span>
+            </button>
+            <button
+              className={s.btnMint}
+              onClick={() => onMarkWon(lead)}
+              disabled={lead.status === 'CLOSED_WON'}
+            >
+              <span className={s.btnIcon}>✓</span>
+              Mark Won
+            </button>
+          </div>
+
+          {/* Tara's summary */}
+          <div className={s.taraBox}>
+            <div className={s.taraLabel}>🤖 Tara's Summary</div>
+            <div className={s.taraSummaryText}>
+              {lead.jobDescription ||
+                `${lead.name || 'This lead'} called about a ${lead.jobType || 'service request'}. Follow up to close.`}
+            </div>
+          </div>
+
+          {/* Call recording */}
+          <div className={s.recordingBox}>
+            {hasRecording ? (
+              <>
+                <MicIcon />
+                {signedRecordingUrl ? (
+                  <audio
+                    className={s.audioPlayer}
+                    controls
+                    src={signedRecordingUrl}
+                  />
+                ) : (
+                  <div className={s.recordingComingSoon}>
+                    <MicIcon />
+                    <span>Loading recording…</span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className={s.recordingComingSoon}>
+                <MicIcon />
+                <span>Call recording — Coming soon</span>
+              </div>
+            )}
+          </div>
+
+          {/* Transcript fold */}
+          <div className={s.fold}>
+            <div
+              className={s.foldHeader}
+              onClick={() => setShowTranscript((v) => !v)}
+            >
+              <div className={s.foldLabel}>📝 Transcript</div>
+              <ChevronDownIcon open={showTranscript} />
+            </div>
+            {showTranscript && (
+              <div className={s.foldContent}>
+                {latestCall?.transcription ? (
+                  <div className={s.transcriptText}>
+                    {latestCall.transcription}
+                  </div>
+                ) : (
+                  <div className={s.taraSummaryText}>No transcript available yet.</div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={s.divider} />
+
+          {/* Job status stepper */}
+          <div
+            style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.07em' }}
+          >
+            Job Status
+          </div>
+          <div className={s.statusStepper}>
+            {stepperSteps.map((step, idx) => {
+              const isDone =
+                currentStepIdx > idx ||
+                (currentStepIdx === idx && step.key === 'CLOSED_WON');
+              const isCurrent = currentStepIdx === idx;
+              const isLast = idx === stepperSteps.length - 1;
+              return (
+                <React.Fragment key={step.key}>
+                  <div
+                    className={`${s.stepItem} ${isDone ? s.done : ''} ${isCurrent ? s.current : ''}`}
+                    onClick={() => onStatusChange(lead.id, step.key)}
+                  >
+                    <div className={s.stepDot} />
+                    <div className={s.stepLabel}>{step.label}</div>
+                  </div>
+                  {!isLast && (
+                    <div className={`${s.stepConnector} ${isDone ? s.done : ''}`} />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          <div className={s.divider} />
+
+          {/* Action history */}
+          <div className={s.fold}>
+            <div
+              className={s.foldHeader}
+              onClick={() => setShowBilling((v) => !v)}
+            >
+              <div className={s.foldLabel}>📋 Action History</div>
+              <ChevronDownIcon open={showBilling} />
+            </div>
+            {showBilling && (
+              <div className={s.foldContent}>
+                {lead.activities && lead.activities.length > 0 ? (
+                  <div className={s.activityList}>
+                    {lead.activities.map((act) => (
+                      <div key={act.id} className={s.activityItem}>
+                        <div className={s.activityDot} />
+                        <div className={s.activityText}>{act.description}</div>
+                        <div className={s.activityTime}>
+                          {relativeTime(act.createdAt)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={s.taraSummaryText}>No activity recorded yet.</div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Home Page ────────────────────────────────────────────────────────────────
+
+function HomePage({
+  leads,
+  stats,
+  onLeadClick,
+}: {
+  leads: Lead[];
+  stats: PortalStats | null;
+  onLeadClick: (lead: Lead) => void;
+}) {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
+  // 7-day strip (today - 3, today + 3)
+  const today = new Date();
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() - 3 + i);
+    return d;
+  });
+
+  // Map leads to dates
+  const leadsPerDay = new Map<string, number>();
+  leads.forEach((l) => {
+    const key = format(parseISO(l.createdAt), 'yyyy-MM-dd');
+    leadsPerDay.set(key, (leadsPerDay.get(key) || 0) + 1);
+  });
+
+  // Open leads (not won/lost), sorted by urgency
+  const priorityOrder: Record<Priority, number> = {
+    URGENT: 0,
+    HIGH: 1,
+    MEDIUM: 2,
+    LOW: 3,
+  };
+  const openLeads = leads
+    .filter(
+      (l) =>
+        l.status !== 'CLOSED_WON' &&
+        l.status !== 'CLOSED_LOST' &&
+        l.status !== 'UNQUALIFIED'
+    )
+    .sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
+
+  const hasEmergency = openLeads.some((l) => l.priority === 'URGENT' && l.status === 'NEW');
+
+  return (
+    <>
+      {/* Emergency strip */}
+      {hasEmergency && (
+        <div
+          className={s.emergencyStrip}
+          onClick={() =>
+            onLeadClick(
+              openLeads.find((l) => l.priority === 'URGENT' && l.status === 'NEW')!
+            )
+          }
+        >
+          🚨 Emergency lead needs you now — tap to view
+        </div>
+      )}
+
+      {/* Banner card */}
+      <div className={s.bannerCard}>
+        <div className={s.bannerTitle}>Recovered this month</div>
+        <div className={s.bannerAmount}>
+          {stats ? fmtMoney(stats.monthlyRecovered) : '—'}
+        </div>
+        <div className={s.bannerMeta}>
+          {stats && (
+            <>
+              <div className={`${s.bannerStat} ${stats.vsLastMonthPct >= 0 ? s.up : s.down}`}>
+                {stats.vsLastMonthPct >= 0 ? '▲' : '▼'}{' '}
+                {Math.abs(stats.vsLastMonthPct)}% vs last month
+              </div>
+              <div className={s.bannerStat}>
+                📞 {stats.callsAnswered} calls answered
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 7-day strip */}
+      <div className={s.weekStrip}>
+        {weekDays.map((d) => {
+          const key = format(d, 'yyyy-MM-dd');
+          const hasLeads = (leadsPerDay.get(key) || 0) > 0;
+          const isTodayFlag = isSameDay(d, today);
+          const isSelected = isSameDay(d, selectedDate);
+          return (
+            <div
+              key={key}
+              className={`${s.weekDay} ${isTodayFlag ? s.today : ''} ${isSelected ? s.selected : ''}`}
+              onClick={() => setSelectedDate(d)}
+            >
+              <div className={s.weekDayLabel}>{format(d, 'EEE')}</div>
+              <div className={s.weekDayNum}>{format(d, 'd')}</div>
+              {hasLeads && <div className={s.weekDot} />}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Needs You queue */}
+      <div className={s.sectionHeader}>
+        Needs You
+        <span className={s.sectionCount}>{openLeads.length}</span>
+      </div>
+
+      {openLeads.length === 0 ? (
+        <div className={s.emptyState}>
+          <div className={s.emptyIcon}>✅</div>
+          <div className={s.emptyText}>
+            All caught up! No open leads right now.
+          </div>
+        </div>
+      ) : (
+        openLeads.map((lead) => (
+          <LeadCard key={lead.id} lead={lead} onClick={() => onLeadClick(lead)} />
+        ))
+      )}
+    </>
+  );
+}
+
+// ─── Lead Card ────────────────────────────────────────────────────────────────
+
+function LeadCard({ lead, onClick }: { lead: Lead; onClick: () => void }) {
+  const isUrgent = lead.priority === 'URGENT';
+  const isHigh = lead.priority === 'HIGH';
+  return (
+    <div
+      className={`${s.leadCard} ${isUrgent ? s.urgent : ''} ${isHigh && !isUrgent ? s.high : ''}`}
+      onClick={onClick}
+    >
+      <div className={s.leadCardTop}>
+        <div>
+          <div className={s.leadName}>{lead.name || lead.phone}</div>
+          {lead.jobDescription && (
+            <div className={s.leadDesc}>{lead.jobDescription}</div>
+          )}
+        </div>
+        <div className={s.leadTime}>{relativeTime(lead.createdAt)}</div>
+      </div>
+      <div className={s.leadCardBottom}>
+        <span className={`${s.badge} ${getLeadBadgeClass(lead.priority, s)}`}>
+          {priorityLabel(lead.priority)}
+        </span>
+        <span className={getStatusBadgeClass(lead.status, s)}>
+          {statusLabel(lead.status)}
+        </span>
+        {lead.estimatedValue && (
+          <span style={{ fontSize: 11, color: 'var(--mint)', marginLeft: 'auto' }}>
+            {fmtMoney(lead.estimatedValue)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Leads Page ───────────────────────────────────────────────────────────────
+
+type FilterOption = 'All' | 'Emergency' | 'High' | 'Normal' | 'New' | 'Contacted' | 'Quoted' | 'Won' | 'Lost';
+
+function LeadsPage({
+  leads,
+  onLeadClick,
+}: {
+  leads: Lead[];
+  onLeadClick: (lead: Lead) => void;
+}) {
+  const [filterBy, setFilterBy] = useState<FilterOption>('All');
+  const [query, setQuery] = useState('');
+
+  const filters: FilterOption[] = [
+    'All',
+    'Emergency',
+    'High',
+    'Normal',
+    'New',
+    'Contacted',
+    'Quoted',
+    'Won',
+    'Lost',
+  ];
+
+  const filtered = leads.filter((lead) => {
+    if (filterBy === 'Emergency') return lead.priority === 'URGENT';
+    if (filterBy === 'High') return lead.priority === 'HIGH';
+    if (filterBy === 'Normal') return lead.priority === 'MEDIUM' || lead.priority === 'LOW';
+    if (filterBy === 'New') return lead.status === 'NEW';
+    if (filterBy === 'Contacted') return lead.status === 'CONTACTED';
+    if (filterBy === 'Quoted') return lead.status === 'PROPOSAL';
+    if (filterBy === 'Won') return lead.status === 'CLOSED_WON';
+    if (filterBy === 'Lost') return lead.status === 'CLOSED_LOST';
+    return true;
+  }).filter((lead) => {
+    if (!query) return true;
+    const q = query.toLowerCase();
+    return (
+      (lead.name?.toLowerCase().includes(q) || false) ||
+      lead.phone.includes(q) ||
+      (lead.jobDescription?.toLowerCase().includes(q) || false) ||
+      (lead.jobType?.toLowerCase().includes(q) || false)
+    );
+  });
+
+  return (
+    <>
+      <div className={s.sectionHeader} style={{ marginBottom: 14 }}>
+        All Leads
+        <span className={s.sectionCount}>{filtered.length}</span>
+      </div>
+
+      {/* Search */}
+      <div className={s.searchBar}>
+        <SearchIcon />
+        <input
+          className={s.searchInput}
+          placeholder="Search name, phone, job…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+
+      {/* Filter chips */}
+      <div className={s.filterBar}>
+        {filters.map((f) => (
+          <div
+            key={f}
+            className={`${s.filterChip} ${filterBy === f ? s.activeFilter : ''}`}
+            onClick={() => setFilterBy(f)}
+          >
+            {f}
+          </div>
+        ))}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className={s.emptyState}>
+          <div className={s.emptyIcon}>🔍</div>
+          <div className={s.emptyText}>No leads match this filter.</div>
+        </div>
+      ) : (
+        filtered.map((lead) => (
+          <LeadCard key={lead.id} lead={lead} onClick={() => onLeadClick(lead)} />
+        ))
+      )}
+    </>
+  );
+}
+
+// ─── Calendar Page ────────────────────────────────────────────────────────────
+
+function CalendarPage({
+  leads,
+  onLeadClick,
+}: {
+  leads: Lead[];
+  onLeadClick: (lead: Lead) => void;
+}) {
+  const [calMode, setCalMode] = useState<CalMode>('Month');
+  const [viewDate, setViewDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(new Date());
+
+  // Map leads to dates
+  const leadsByDate = new Map<string, Lead[]>();
+  leads.forEach((l) => {
+    const key = format(parseISO(l.createdAt), 'yyyy-MM-dd');
+    const arr = leadsByDate.get(key) || [];
+    arr.push(l);
+    leadsByDate.set(key, arr);
+  });
+
+  const selectedKey = format(selectedDate, 'yyyy-MM-dd');
+  const selectedLeads = leadsByDate.get(selectedKey) || [];
+
+  function navPrev() {
+    if (calMode === 'Week') setViewDate((d) => subWeeks(d, 1));
+    else if (calMode === 'Month') setViewDate((d) => subMonths(d, 1));
+    else setViewDate((d) => subYears(d, 1));
+  }
+  function navNext() {
+    if (calMode === 'Week') setViewDate((d) => addWeeks(d, 1));
+    else if (calMode === 'Month') setViewDate((d) => addMonths(d, 1));
+    else setViewDate((d) => addYears(d, 1));
+  }
+
+  function calNavLabel(): string {
+    if (calMode === 'Week') {
+      const ws = startOfWeek(viewDate, { weekStartsOn: 0 });
+      const we = endOfWeek(viewDate, { weekStartsOn: 0 });
+      return `${format(ws, 'MMM d')} – ${format(we, 'MMM d, yyyy')}`;
+    }
+    if (calMode === 'Month') return format(viewDate, 'MMMM yyyy');
+    return format(viewDate, 'yyyy');
+  }
+
+  // Week view: 7 days
+  const weekDays = eachDayOfInterval({
+    start: startOfWeek(viewDate, { weekStartsOn: 0 }),
+    end: endOfWeek(viewDate, { weekStartsOn: 0 }),
+  });
+
+  // Month view: full grid
+  const monthStart = startOfMonth(viewDate);
+  const monthEnd = endOfMonth(viewDate);
+  const gridStart = startOfWeek(monthStart, { weekStartsOn: 0 });
+  const gridEnd = endOfWeek(monthEnd, { weekStartsOn: 0 });
+  const monthGrid = eachDayOfInterval({ start: gridStart, end: gridEnd });
+
+  // Year view: months
+  const yearMonths = eachMonthOfInterval({
+    start: startOfYear(viewDate),
+    end: endOfYear(viewDate),
+  });
+
+  const dayLabels = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+  return (
+    <>
+      <div className={s.calHeader}>
+        <div className={s.calTitle}>Calendar</div>
+        <div className={s.calModeGroup}>
+          {(['Week', 'Month', 'Year'] as CalMode[]).map((m) => (
+            <button
+              key={m}
+              className={`${s.calModeBtn} ${calMode === m ? s.active : ''}`}
+              onClick={() => setCalMode(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Nav */}
+      <div className={s.calNav}>
+        <button className={s.calNavBtn} onClick={navPrev}>
+          <ChevronLeftIcon />
+        </button>
+        <div className={s.calNavLabel}>{calNavLabel()}</div>
+        <button className={s.calNavBtn} onClick={navNext}>
+          <ChevronRightIcon />
+        </button>
+      </div>
+
+      {/* Week view */}
+      {calMode === 'Week' && (
+        <>
+          <div className={s.calWeekGrid}>
+            {dayLabels.map((d) => (
+              <div key={d} className={s.calWeekLabel}>{d}</div>
+            ))}
+            {weekDays.map((d) => {
+              const key = format(d, 'yyyy-MM-dd');
+              const hasLeads = (leadsByDate.get(key) || []).length > 0;
+              const isTodayFlag = isToday(d);
+              const isSel = isSameDay(d, selectedDate);
+              return (
+                <div
+                  key={key}
+                  className={`${s.calDayCell} ${isTodayFlag ? s.today : ''} ${isSel ? s.selected : ''}`}
+                  onClick={() => setSelectedDate(d)}
+                >
+                  {format(d, 'd')}
+                  {hasLeads && <div className={s.calDayDot} />}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Month view */}
+      {calMode === 'Month' && (
+        <>
+          <div className={s.calWeekGrid}>
+            {dayLabels.map((d) => (
+              <div key={d} className={s.calWeekLabel}>{d}</div>
+            ))}
+            {monthGrid.map((d) => {
+              const key = format(d, 'yyyy-MM-dd');
+              const hasLeads = (leadsByDate.get(key) || []).length > 0;
+              const isTodayFlag = isToday(d);
+              const isSel = isSameDay(d, selectedDate);
+              const isOtherMo = !isSameMonth(d, viewDate);
+              return (
+                <div
+                  key={key}
+                  className={`${s.calDayCell} ${isTodayFlag ? s.today : ''} ${isSel ? s.selected : ''} ${isOtherMo ? s.otherMonth : ''}`}
+                  onClick={() => {
+                    setSelectedDate(d);
+                    if (isOtherMo) setViewDate(d);
+                  }}
+                >
+                  {format(d, 'd')}
+                  {hasLeads && <div className={s.calDayDot} />}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* Year view */}
+      {calMode === 'Year' && (
+        <div className={s.calYearGrid}>
+          {yearMonths.map((monthDate) => {
+            const daysInMo = getDaysInMonth(monthDate);
+            const days = Array.from({ length: daysInMo }, (_, i) => {
+              const d = new Date(monthDate.getFullYear(), monthDate.getMonth(), i + 1);
+              return d;
+            });
+            return (
+              <div key={format(monthDate, 'yyyy-MM')} className={s.calMonthBlock}>
+                <div className={s.calMonthName}>{format(monthDate, 'MMMM')}</div>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    gap: 3,
+                  }}
+                >
+                  {days.map((d) => {
+                    const key = format(d, 'yyyy-MM-dd');
+                    const count = (leadsByDate.get(key) || []).length;
+                    const isTodayFlag = isToday(d);
+                    const isSel = isSameDay(d, selectedDate);
+                    const opacity = count > 0 ? Math.min(0.3 + count * 0.2, 1) : 0;
+                    return (
+                      <div
+                        key={key}
+                        onClick={() => setSelectedDate(d)}
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: 3,
+                          background: isSel
+                            ? '#F97316'
+                            : isTodayFlag
+                            ? 'rgba(249,115,22,0.3)'
+                            : count > 0
+                            ? `rgba(52,211,153,${opacity})`
+                            : 'var(--line)',
+                          cursor: 'pointer',
+                          border: isSel ? '1px solid #F97316' : '1px solid transparent',
+                        }}
+                        title={`${format(d, 'MMM d')}: ${count} leads`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Selected day event list */}
+      {(calMode === 'Week' || calMode === 'Month') && (
+        <div className={s.calEventList}>
+          <div
+            style={{
+              fontSize: 12,
+              color: 'var(--soft)',
+              marginBottom: 10,
+              paddingTop: 12,
+              borderTop: '1px solid var(--line)',
+            }}
+          >
+            {format(selectedDate, 'EEEE, MMMM d')} —{' '}
+            {selectedLeads.length > 0
+              ? `${selectedLeads.length} lead${selectedLeads.length > 1 ? 's' : ''}`
+              : 'No leads'}
+          </div>
+          {selectedLeads.map((lead) => (
+            <div key={lead.id} className={s.calEvent} onClick={() => onLeadClick(lead)}>
+              <div
+                className={`${s.calEventDot} ${
+                  lead.priority === 'URGENT'
+                    ? s.urgent
+                    : lead.priority === 'HIGH'
+                    ? s.high
+                    : s.normal
+                }`}
+              />
+              <div className={s.calEventText}>
+                <div className={s.calEventName}>{lead.name || lead.phone}</div>
+                <div className={s.calEventTime}>
+                  {format(parseISO(lead.createdAt), 'h:mm a')} ·{' '}
+                  {lead.jobType || 'Service call'}
+                </div>
+              </div>
+            </div>
+          ))}
+          {selectedLeads.length === 0 && (
+            <div className={s.emptyState} style={{ padding: '24px 0' }}>
+              <div className={s.emptyText}>No leads on this day.</div>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─── Account Page ─────────────────────────────────────────────────────────────
+
+function AccountPage({ stats }: { stats: PortalStats | null }) {
+  const [showBilling, setShowBilling] = useState(false);
+  const [showTara, setShowTara] = useState(false);
+  const [showDelivery, setShowDelivery] = useState(false);
+
+  // Tara settings local state
+  const [greeting, setGreeting] = useState(
+    'Hi, this is Tara with [Business]. How can I help you today?'
+  );
+  const [services, setServices] = useState('');
+  const [prices, setPrices] = useState('');
+  const [hours, setHours] = useState('Monday–Friday 8AM–6PM');
+  const [holidays, setHolidays] = useState('');
+
+  // Lead delivery settings
+  const [emailNotif, setEmailNotif] = useState(true);
+  const [smsNotif, setSmsNotif] = useState(true);
+  const [quietHoursFrom, setQuietHoursFrom] = useState('22:00');
+  const [quietHoursTo, setQuietHoursTo] = useState('07:00');
+
+  const usedPct = stats ? (stats.minutesUsed / stats.minutesCap) * 100 : 0;
+  const fillClass =
+    usedPct >= 90 ? s.danger : usedPct >= 70 ? s.warn : '';
+
+  return (
+    <>
+      <div className={s.accountHeader}>
+        <div className={s.accountTitle}>{stats?.orgName || 'My Account'}</div>
+        <div className={s.accountSubtitle}>
+          {stats?.plan || 'Starter'} plan · {stats?.planStatus || '—'}
+        </div>
+      </div>
+
+      {/* Minutes usage */}
+      <div className={s.usageCard}>
+        <div className={s.usageLabel}>
+          <span>AI Voice Minutes</span>
+          <span>{stats ? `${stats.minutesUsed} / ${stats.minutesCap}` : '—'}</span>
+        </div>
+        <div className={s.usageNumbers}>
+          {stats?.minutesUsed ?? '—'}{' '}
+          <span>of {stats?.minutesCap ?? '500'} min used</span>
+        </div>
+        <div className={s.progressBar}>
+          <div
+            className={`${s.progressFill} ${fillClass}`}
+            style={{ width: `${Math.min(usedPct, 100)}%` }}
+          />
+        </div>
+      </div>
+
+      {/* Plan & forwarding status */}
+      <div className={s.usageCard}>
+        <div className={s.statusRow}>
+          <span className={s.statusKey}>Plan</span>
+          <span className={s.statusVal}>
+            {stats?.plan || 'Starter'}
+          </span>
+        </div>
+        <div className={s.statusRow}>
+          <span className={s.statusKey}>Forwarding</span>
+          <span className={s.statusVal}>
+            <div className={`${s.statusDot} ${s.active}`} />
+            Active
+          </span>
+        </div>
+        {stats?.orgPhone && (
+          <div className={s.statusRow}>
+            <span className={s.statusKey}>Phone</span>
+            <span className={s.statusVal}>{stats.orgPhone}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Billing fold */}
+      <div className={s.fold}>
+        <div className={s.foldHeader} onClick={() => setShowBilling((v) => !v)}>
+          <div className={s.foldLabel}>💳 Billing</div>
+          <ChevronDownIcon open={showBilling} />
+        </div>
+        {showBilling && (
+          <div className={s.foldContent}>
+            <div className={s.statusRow}>
+              <span className={s.statusKey}>Current plan</span>
+              <span className={s.statusVal}>{stats?.plan || '—'}</span>
+            </div>
+            <div className={s.statusRow}>
+              <span className={s.statusKey}>Status</span>
+              <span className={s.statusVal}>{stats?.planStatus || '—'}</span>
+            </div>
+            <button
+              className={s.saveBtn}
+              style={{ marginTop: 12 }}
+              onClick={() => window.open('/dashboard/billing', '_blank')}
+            >
+              Manage Billing ↗
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Tara settings fold */}
+      <div className={s.fold}>
+        <div className={s.foldHeader} onClick={() => setShowTara((v) => !v)}>
+          <div className={s.foldLabel}>🤖 Tara Settings</div>
+          <ChevronDownIcon open={showTara} />
+        </div>
+        {showTara && (
+          <div className={s.foldContent}>
+            <div className={s.settingsField}>
+              <label className={s.settingsLabel}>Greeting</label>
+              <textarea
+                className={s.settingsTextarea}
+                value={greeting}
+                onChange={(e) => setGreeting(e.target.value)}
+              />
+            </div>
+            <div className={s.settingsField}>
+              <label className={s.settingsLabel}>Services offered (one per line)</label>
+              <textarea
+                className={s.settingsTextarea}
+                placeholder="Roof repair&#10;Gutter cleaning&#10;Storm damage..."
+                value={services}
+                onChange={(e) => setServices(e.target.value)}
+              />
+            </div>
+            <div className={s.settingsField}>
+              <label className={s.settingsLabel}>Pricing (optional)</label>
+              <textarea
+                className={s.settingsTextarea}
+                placeholder="Inspection: $150&#10;Repair starting at: $500"
+                value={prices}
+                onChange={(e) => setPrices(e.target.value)}
+              />
+            </div>
+            <div className={s.settingsField}>
+              <label className={s.settingsLabel}>Business hours</label>
+              <input
+                className={s.settingsInput}
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+              />
+            </div>
+            <div className={s.settingsField}>
+              <label className={s.settingsLabel}>Holidays (closed dates)</label>
+              <input
+                className={s.settingsInput}
+                placeholder="Dec 25, Jan 1..."
+                value={holidays}
+                onChange={(e) => setHolidays(e.target.value)}
+              />
+            </div>
+            <button className={s.saveBtn}>Save Tara Settings</button>
+          </div>
+        )}
+      </div>
+
+      {/* Lead delivery settings fold */}
+      <div className={s.fold}>
+        <div
+          className={s.foldHeader}
+          onClick={() => setShowDelivery((v) => !v)}
+        >
+          <div className={s.foldLabel}>🔔 Lead Delivery Settings</div>
+          <ChevronDownIcon open={showDelivery} />
+        </div>
+        {showDelivery && (
+          <div className={s.foldContent}>
+            <div className={s.settingsCheckRow}>
+              <span className={s.settingsCheckLabel}>Email notifications</span>
+              <input
+                type="checkbox"
+                className={s.checkboxInput}
+                checked={emailNotif}
+                onChange={(e) => setEmailNotif(e.target.checked)}
+              />
+            </div>
+            <div className={s.settingsCheckRow}>
+              <span className={s.settingsCheckLabel}>SMS notifications</span>
+              <input
+                type="checkbox"
+                className={s.checkboxInput}
+                checked={smsNotif}
+                onChange={(e) => setSmsNotif(e.target.checked)}
+              />
+            </div>
+            <div className={s.settingsCheckRow}>
+              <span className={s.settingsCheckLabel}>Push notifications</span>
+              <input
+                type="checkbox"
+                className={s.checkboxInput}
+                defaultChecked
+                onChange={async (e) => {
+                  if (e.target.checked) {
+                    await registerPushSubscription();
+                  }
+                }}
+              />
+            </div>
+            <div className={s.settingsField} style={{ marginTop: 12 }}>
+              <label className={s.settingsLabel}>Quiet hours (no notifications)</label>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input
+                  className={s.settingsInput}
+                  type="time"
+                  value={quietHoursFrom}
+                  onChange={(e) => setQuietHoursFrom(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+                <span style={{ color: 'var(--soft)', fontSize: 13 }}>to</span>
+                <input
+                  className={s.settingsInput}
+                  type="time"
+                  value={quietHoursTo}
+                  onChange={(e) => setQuietHoursTo(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+              </div>
+            </div>
+            <button className={s.saveBtn}>Save Delivery Settings</button>
+          </div>
+        )}
+      </div>
+
+      {/* Help link */}
+      <a className={s.helpLink} href="/dashboard/help">
+        <ExternalLinkIcon />
+        Help & Support
+      </a>
+    </>
+  );
+}
+
+// ─── Main Portal ──────────────────────────────────────────────────────────────
+
+export default function PortalPage() {
+  const router = useRouter();
+  const supabase = createClientComponentClient();
+  const [root, setRoot] = useState<TabRoot>('home');
+  const [activeLead, setActiveLead] = useState<Lead | null>(null);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [stats, setStats] = useState<PortalStats | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [authed, setAuthed] = useState<boolean | null>(null); // null = checking
+  const [toast, setToast] = useState<string | null>(null);
+  const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
+
+  // Session check — redirect to login if not authenticated (prevents 401 console noise)
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) {
+        router.replace('/portal/login');
+      } else {
+        setAuthed(true);
+      }
+    });
+  }, [supabase, router]);
+
+  // Data fetching
+  const fetchData = useCallback(async () => {
+    try {
+      const [leadsRes, statsRes] = await Promise.all([
+        fetch('/api/leads?limit=100&sortBy=createdAt&sortOrder=desc'),
+        fetch('/api/portal/stats'),
+      ]);
+
+      if (leadsRes.ok) {
+        const data = await leadsRes.json();
+        setLeads(data.leads || []);
+      }
+      if (statsRes.ok) {
+        const data = await statsRes.json();
+        setStats(data);
+      }
+    } catch (err) {
+      console.error('[Portal] Data fetch error:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!authed) return; // wait for session check
+    fetchData();
+    // Refresh every 60 seconds while portal is open
+    const interval = setInterval(fetchData, 60000);
+    return () => clearInterval(interval);
+  }, [fetchData, authed]);
+
+  // Register service worker on mount
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // non-critical
+      });
+    }
+  }, []);
+
+  function showToast(msg: string) {
+    setToast(msg);
+  }
+
+  function handleLeadClick(lead: Lead) {
+    // Fetch full lead detail (with activities)
+    fetch(`/api/portal/leads/${lead.id}`)
+      .then((r) => r.json())
+      .then((data) => setActiveLead(data.lead || lead))
+      .catch(() => setActiveLead(lead));
+  }
+
+  async function handleStatusChange(id: string, status: LeadStatus) {
+    try {
+      const res = await fetch(`/api/portal/leads/${id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLeads((prev) =>
+          prev.map((l) => (l.id === id ? { ...l, status } : l))
+        );
+        if (activeLead?.id === id) {
+          setActiveLead((prev) => (prev ? { ...prev, status } : prev));
+        }
+        showToast(`Status updated to ${statusLabel(status)}`);
+      }
+    } catch {
+      showToast('Failed to update status');
+    }
+  }
+
+  async function handleMarkWon(lead: Lead, amount: number) {
+    setWonModalLead(null);
+    try {
+      const res = await fetch(`/api/portal/leads/${lead.id}/won`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount }),
+      });
+      if (res.ok) {
+        setLeads((prev) =>
+          prev.map((l) =>
+            l.id === lead.id
+              ? { ...l, status: 'CLOSED_WON', estimatedValue: amount }
+              : l
+          )
+        );
+        if (activeLead?.id === lead.id) {
+          setActiveLead((prev) =>
+            prev
+              ? { ...prev, status: 'CLOSED_WON', estimatedValue: amount }
+              : prev
+          );
+        }
+        // Refresh stats
+        fetch('/api/portal/stats')
+          .then((r) => r.json())
+          .then((d) => setStats(d))
+          .catch(() => {});
+        showToast(`🎉 Won! ${fmtMoney(amount)} added to this month`);
+      }
+    } catch {
+      showToast('Failed to mark as won');
+    }
+  }
+
+  // Count open leads for notification badge
+  const openCount = leads.filter(
+    (l) =>
+      l.status !== 'CLOSED_WON' &&
+      l.status !== 'CLOSED_LOST' &&
+      l.status !== 'UNQUALIFIED'
+  ).length;
+  const hasUrgent = leads.some(
+    (l) => l.priority === 'URGENT' && l.status === 'NEW'
+  );
+
+  // Show nothing while session is being checked (avoids 401 flash)
+  if (authed === null) return null;
+
+  return (
+    <div className={s.portal}>
+      {/* Header */}
+      <header className={s.header}>
+        <div className={s.headerLogo}>
+          Forge<span>Pipeline</span> AI
+        </div>
+        <button className={s.headerBell} aria-label="Notifications">
+          <BellIcon />
+          {(openCount > 0 || hasUrgent) && <div className={s.bellBadge} />}
+        </button>
+      </header>
+
+      {/* Main content area */}
+      <main className={s.main}>
+        {loading ? (
+          <div className={s.spinner}>
+            <div className={s.spinnerDot} />
+            <div className={s.spinnerDot} />
+            <div className={s.spinnerDot} />
+          </div>
+        ) : (
+          <>
+            {root === 'home' && (
+              <HomePage
+                leads={leads}
+                stats={stats}
+                onLeadClick={handleLeadClick}
+              />
+            )}
+            {root === 'leads' && (
+              <LeadsPage leads={leads} onLeadClick={handleLeadClick} />
+            )}
+            {root === 'calendar' && (
+              <CalendarPage leads={leads} onLeadClick={handleLeadClick} />
+            )}
+            {root === 'profile' && <AccountPage stats={stats} />}
+          </>
+        )}
+      </main>
+
+      {/* Footer nav */}
+      <nav className={s.footerNav}>
+        <button
+          className={`${s.navTab} ${root === 'home' ? s.active : ''}`}
+          onClick={() => setRoot('home')}
+        >
+          <HomeIcon />
+          Home
+        </button>
+        <button
+          className={`${s.navTab} ${root === 'leads' ? s.active : ''}`}
+          onClick={() => setRoot('leads')}
+        >
+          <LeadsIcon />
+          Leads
+        </button>
+        <button
+          className={`${s.navTab} ${root === 'calendar' ? s.active : ''}`}
+          onClick={() => setRoot('calendar')}
+        >
+          <CalendarIcon />
+          Calendar
+        </button>
+        <button
+          className={`${s.navTab} ${root === 'profile' ? s.active : ''}`}
+          onClick={() => setRoot('profile')}
+        >
+          <ProfileIcon />
+          Account
+        </button>
+      </nav>
+
+      {/* Lead detail sheet */}
+      {activeLead && (
+        <LeadDetailSheet
+          lead={activeLead}
+          onClose={() => setActiveLead(null)}
+          onStatusChange={handleStatusChange}
+          onMarkWon={(lead) => setWonModalLead(lead)}
+          onToast={showToast}
+        />
+      )}
+
+      {/* Won modal */}
+      {wonModalLead && (
+        <WonModal
+          lead={wonModalLead}
+          onConfirm={(amount) => handleMarkWon(wonModalLead, amount)}
+          onCancel={() => setWonModalLead(null)}
+        />
+      )}
+
+      {/* Toast */}
+      {toast && (
+        <Toast message={toast} onDone={() => setToast(null)} />
+      )}
+    </div>
+  );
+}

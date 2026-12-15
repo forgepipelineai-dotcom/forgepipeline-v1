@@ -193,8 +193,8 @@ export function LoginPageClient() {
         </form>
 
         <p className="text-center text-sm text-[#94A3B8] mt-6">
-          New here?{' '}
-          <Link href="/auth/register" className="text-[#FF6A00] hover:text-[#FFB17B] transition">
+          Invite only.{' '}
+          <Link href="https://cal.com/trevorgreen/30min" className="text-[#FF6A00] hover:text-[#FFB17B] transition">
             Sign up
           </Link>
         </p>

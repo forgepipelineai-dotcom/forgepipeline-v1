@@ -1,7 +1,7 @@
 // ForgePipeline AI - Login Page
+// /auth/login → redirects to V3.2 portal login (/portal/login)
+import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { Suspense } from 'react';
-import { LoginPageClient } from './LoginPageClient';
 
 export const metadata: Metadata = {
   title: 'Login — ForgePipeline AI',
@@ -9,9 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function LoginPage() {
-  return (
-    <Suspense fallback={null}>
-      <LoginPageClient />
-    </Suspense>
-  );
+  redirect('/portal/login');
 }
