@@ -1,17 +1,6 @@
-// ForgePipeline AI - Forgot Password Page
-import type { Metadata } from 'next';
-import { Suspense } from 'react';
-import { ForgotPasswordClient } from './ForgotPasswordClient';
-
-export const metadata: Metadata = {
-  title: 'Forgot Password — ForgePipeline AI',
-  description: 'Reset your ForgePipeline AI account password.',
-};
+// /auth/forgot-password → redirect to V3.2.1 portal login (which has inline password reset)
+import { redirect } from 'next/navigation';
 
 export default function ForgotPasswordPage() {
-  return (
-    <Suspense fallback={null}>
-      <ForgotPasswordClient />
-    </Suspense>
-  );
+  redirect('/portal/login');
 }

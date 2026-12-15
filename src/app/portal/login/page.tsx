@@ -1,7 +1,7 @@
 'use client';
-// ForgePipeline Client Portal — Login V3.2
-// Design: Trevor_HQ/04_Forge/ForgePipeline-Login-V3.2.html
-// Auth: Supabase Auth — staging only, no production deploy until Dec 22 + Trevor's OK
+// ForgePipeline Client Portal — Login V3.2.1
+// Design: Trevor_HQ/04_Forge/ForgePipeline-Login-V3.2_1.html
+// Auth: Supabase Auth
 
 import React, { useEffect, useState, useCallback } from 'react';
 import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
@@ -226,7 +226,7 @@ export default function LoginPage() {
     if (!resetEmail) return;
     // Send reset — same message whether email exists or not (security)
     await supabase.auth.resetPasswordForEmail(resetEmail, {
-      redirectTo: `${window.location.origin}/portal/reset-password`,
+      redirectTo: `${window.location.origin}/auth/reset-password`,
     }).catch(() => {});
     setModal('reset-sent');
   }, [resetEmail, supabase]);
