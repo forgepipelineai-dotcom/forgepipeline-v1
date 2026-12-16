@@ -19,10 +19,16 @@ const C = {
 };
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'CLOSED_WON' | 'CLOSED_LOST';
+type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'CLOSED_WON' | 'CLOSED_LOST' | 'NEEDS_CALLBACK' | 'NO_ANSWER' | 'QUOTED' | 'BOOKED';
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 type TabRoot = 'home' | 'leads' | 'calendar' | 'profile';
 type CalMode = 'Week' | 'Month';
+
+interface CallbackAttemptDemo {
+  id: string;
+  outcome: 'REACHED' | 'NO_ANSWER' | 'VOICEMAIL' | 'WRONG_NUMBER';
+  createdAt: string;
+}
 
 interface DemoLead {
   id: string;
@@ -33,8 +39,14 @@ interface DemoLead {
   status: LeadStatus;
   priority: Priority;
   estimatedValue: number;
+  wonValue?: number;
+  lostReason?: string;
+  callbackCount?: number;
+  lastCallbackAt?: string;
+  needsCallbackAt?: string;
   createdAt: string;
   transcript: string;
+  callbackAttempts?: CallbackAttemptDemo[];
 }
 
 interface DemoCalEvent {
@@ -67,7 +79,8 @@ function priorityLabel(p: Priority): string {
 }
 
 function statusLabel(s: LeadStatus): string {
-  return { NEW: 'New', CONTACTED: 'Contacted', QUALIFIED: 'Qualified', PROPOSAL: 'Quoted', CLOSED_WON: 'Won', CLOSED_LOST: 'Lost' }[s];
+  const map: Record<LeadStatus, string> = { NEW: 'New', CONTACTED: 'Contacted', QUALIFIED: 'Qualified', PROPOSAL: 'Quoted', CLOSED_WON: 'Won', CLOSED_LOST: 'Lost', NEEDS_CALLBACK: 'Needs Callback', NO_ANSWER: 'No Answer', QUOTED: 'Quoted', BOOKED: 'Booked' };
+  return map[s] || s;
 }
 
 function padZero(n: number) { return n.toString().padStart(2, '0'); }
@@ -125,10 +138,30 @@ function priorityBadgeStyle(p: Priority): React.CSSProperties {
 }
 
 function statusBadgeStyle(st: LeadStatus): React.CSSProperties {
-  if (st === 'CLOSED_WON') return { background: 'rgba(52,211,153,0.2)', color: C.mint, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
-  if (st === 'CLOSED_LOST') return { background: 'rgba(239,68,68,0.15)', color: C.danger, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
-  if (st === 'NEW') return { background: 'rgba(249,115,22,0.15)', color: C.orange, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
-  return { background: 'rgba(52,211,153,0.15)', color: C.mint, border: '1px solid rgba(52,211,153,0.3)', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
+  const base = { fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' } as React.CSSProperties;
+  if (st === 'CLOSED_WON') return { ...base, background: 'rgba(52,211,153,0.2)', color: C.mint };
+  if (st === 'CLOSED_LOST') return { ...base, background: 'rgba(239,68,68,0.15)', color: C.danger };
+  if (st === 'NEW') return { ...base, background: 'rgba(249,115,22,0.15)', color: C.orange };
+  if (st === 'NEEDS_CALLBACK') return { ...base, background: 'rgba(249,115,22,0.15)', color: C.orange, border: '1px solid rgba(249,115,22,0.4)' };
+  if (st === 'NO_ANSWER') return { ...base, background: 'rgba(251,191,36,0.15)', color: C.warn };
+  if (st === 'QUOTED' || st === 'PROPOSAL') return { ...base, background: 'rgba(96,165,250,0.15)', color: '#60A5FA' };
+  if (st === 'BOOKED') return { ...base, background: 'rgba(52,211,153,0.2)', color: C.mint, fontWeight: 700 };
+  return { ...base, background: 'rgba(52,211,153,0.15)', color: C.mint, border: '1px solid rgba(52,211,153,0.3)' };
+}
+
+function statusChipText(lead: DemoLead): string {
+  if (lead.status === 'NEEDS_CALLBACK') return '🔔 Needs callback';
+  if (lead.status === 'NO_ANSWER') {
+    const attempts = lead.callbackCount ?? 0;
+    const ago = lead.lastCallbackAt ? relativeTime(lead.lastCallbackAt) : '';
+    return `🔁 ${attempts} attempt${attempts !== 1 ? 's' : ''}${ago ? ' · ' + ago : ''}`;
+  }
+  if (lead.status === 'CONTACTED') return '✓ Contacted';
+  if (lead.status === 'QUOTED' || lead.status === 'PROPOSAL') return '📋 Quoted';
+  if (lead.status === 'BOOKED') return '📅 Booked';
+  if (lead.status === 'CLOSED_WON') return '✓ Won';
+  if (lead.status === 'CLOSED_LOST') return '✗ Lost';
+  return statusLabel(lead.status);
 }
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
@@ -386,18 +419,39 @@ function LeadDetailSheet({
 }) {
   const [showTranscript, setShowTranscript] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showCallbackHistory, setShowCallbackHistory] = useState(false);
   const [showTellTara, setShowTellTara] = useState(false);
   const [showConversation, setShowConversation] = useState(false);
+  const [showCallbackSheet, setShowCallbackSheet] = useState(false);
+  const hasTappedCallRef = useRef<boolean>(false);
+
+  // visibilitychange: when user returns to app after tapping Call
+  useEffect(() => {
+    const handler = () => {
+      if (document.visibilityState === 'visible' && hasTappedCallRef.current) {
+        hasTappedCallRef.current = false;
+        setShowCallbackSheet(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handler);
+    return () => document.removeEventListener('visibilitychange', handler);
+  }, []);
 
   const stepperSteps: { key: LeadStatus; label: string }[] = [
-    { key: 'NEW', label: 'New' },
+    { key: 'NEEDS_CALLBACK', label: 'Callback' },
+    { key: 'NO_ANSWER', label: 'No Answer' },
     { key: 'CONTACTED', label: 'Contacted' },
-    { key: 'PROPOSAL', label: 'Quoted' },
+    { key: 'QUOTED', label: 'Quoted' },
+    { key: 'BOOKED', label: 'Booked' },
     { key: 'CLOSED_WON', label: 'Won' },
     { key: 'CLOSED_LOST', label: 'Lost' },
   ];
 
-  const currentStepIdx = stepperSteps.findIndex(s => s.key === lead.status);
+  const normalizedStatus: LeadStatus = lead.status === 'NEW' ? 'NEEDS_CALLBACK'
+    : lead.status === 'QUALIFIED' ? 'CONTACTED'
+    : lead.status === 'PROPOSAL' ? 'QUOTED'
+    : lead.status;
+  const currentStepIdx = stepperSteps.findIndex(s => s.key === normalizedStatus);
 
   function handleStatusChange(newStatus: LeadStatus) {
     setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, status: newStatus } : l));
@@ -417,6 +471,35 @@ function LeadDetailSheet({
           <button onClick={onClose} style={{ position: 'absolute', right: 12, top: 10, background: C.line, border: 'none', color: C.soft, width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 16 }}>✕</button>
         </div>
 
+        {/* "How did it go?" demo sheet */}
+        {showCallbackSheet && (
+          <div style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(8,14,25,0.85)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setShowCallbackSheet(false)}>
+            <div style={{ background: C.card, borderRadius: '20px 20px 0 0', padding: '20px 16px 40px', width: '100%', boxSizing: 'border-box' as const }} onClick={e => e.stopPropagation()}>
+              <div style={{ width: 36, height: 4, background: C.line, borderRadius: 2, margin: '0 auto 16px' }} />
+              <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 18, color: C.white, marginBottom: 4 }}>How did it go?</div>
+              <div style={{ fontSize: 13, color: C.soft, marginBottom: 16 }}>{lead.name} · {lead.phone}</div>
+              {([
+                { outcome: 'REACHED', emoji: '✓', label: 'I reached them', color: '#34D399', bg: 'rgba(52,211,153,0.15)' },
+                { outcome: 'NO_ANSWER', emoji: '📞', label: 'No answer', color: '#FBBF24', bg: 'rgba(251,191,36,0.12)' },
+                { outcome: 'VOICEMAIL', emoji: '📢', label: 'Left voicemail', color: '#FBBF24', bg: 'rgba(251,191,36,0.12)' },
+                { outcome: 'WRONG_NUMBER', emoji: '✗', label: 'Wrong number', color: '#EF4444', bg: 'rgba(239,68,68,0.12)' },
+              ]).map((opt) => (
+                <button key={opt.outcome}
+                  onClick={() => { setShowCallbackSheet(false); onToast('Demo — this works in your real portal.'); }}
+                  style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left' as const, background: opt.bg, border: `1px solid ${opt.color}30`, borderRadius: 10, color: opt.color, fontSize: 15, fontWeight: 600, padding: '14px 16px', marginBottom: 10, cursor: 'pointer' }}
+                >
+                  <span style={{ fontSize: 18 }}>{opt.emoji}</span> {opt.label}
+                </button>
+              ))}
+              <button onClick={() => setShowCallbackSheet(false)}
+                style={{ width: '100%', background: 'transparent', border: `1px solid ${C.line}`, borderRadius: 10, color: C.soft, fontSize: 14, padding: '12px', cursor: 'pointer', marginTop: 4 }}
+              >
+                Skip
+              </button>
+            </div>
+          </div>
+        )}
+
         <div style={{ overflowY: 'auto', flex: 1, padding: '0 16px 32px', WebkitOverflowScrolling: 'touch' as unknown as undefined }}>
           {/* Demo disclosure */}
           <div style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.25)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: C.soft, marginBottom: 14 }}>
@@ -427,19 +510,23 @@ function LeadDetailSheet({
           <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: C.white, marginBottom: 4 }}>{lead.name}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const, marginBottom: 10 }}>
             <span style={priorityBadgeStyle(lead.priority)}>{priorityLabel(lead.priority)}</span>
-            <span style={statusBadgeStyle(lead.status)}>{statusLabel(lead.status)}</span>
+            <span style={statusBadgeStyle(lead.status)}>{statusChipText(lead)}</span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: C.soft, marginBottom: 4 }}>
             <PhoneIcon /><span>{lead.phone}</span>
           </div>
           <div style={{ fontSize: 14, color: C.soft, marginBottom: 16, lineHeight: 1.5 }}>{lead.jobDescription}</div>
 
+          {/* 📞 Call back button (prominent) */}
+          <button
+            onClick={() => { hasTappedCallRef.current = true; onToast('Demo — this works in your real portal.'); }}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', background: 'linear-gradient(135deg, #B87333, #F97316)', border: 'none', borderRadius: 12, color: 'white', fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 16, padding: '14px 20px', cursor: 'pointer', marginBottom: 12 }}
+          >
+            📞 Call back {lead.name.split(' ')[0]}
+          </button>
+
           {/* Action buttons */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 20 }}>
-            <button onClick={() => onToast('Demo — this works in your real portal.')}
-              style={{ background: C.orange, color: 'white', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-              <span style={{ fontSize: 16 }}>📞</span>Call
-            </button>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 20 }}>
             <button onClick={() => onToast('Demo — this works in your real portal.')}
               style={{ background: C.line, color: C.white, border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 13, fontWeight: 500, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               <span style={{ fontSize: 16 }}>💬</span>Text
@@ -486,6 +573,33 @@ function LeadDetailSheet({
 
           <div style={{ height: 1, background: C.line, margin: '16px 0' }} />
 
+          {/* Callback history */}
+          <div style={{ marginBottom: 10 }}>
+            <div onClick={() => setShowCallbackHistory(v => !v)}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', padding: '10px 0', borderBottom: `1px solid ${C.line}`, userSelect: 'none' as const }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: C.soft }}>📞 Callback History</div>
+              <ChevronDown open={showCallbackHistory} />
+            </div>
+            {showCallbackHistory && (
+              <div style={{ padding: '12px 0 4px' }}>
+                {lead.callbackAttempts && lead.callbackAttempts.length > 0 ? lead.callbackAttempts.map((attempt, i) => {
+                  const labels: Record<string, string> = { REACHED: '✓ Reached', NO_ANSWER: 'No answer', VOICEMAIL: 'Left voicemail', WRONG_NUMBER: '✗ Wrong number' };
+                  return (
+                    <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 10 }}>
+                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: C.mint, marginTop: 5, flexShrink: 0 }} />
+                      <div style={{ fontSize: 13, color: C.soft, flex: 1 }}>{labels[attempt.outcome] || attempt.outcome}</div>
+                      <div style={{ fontSize: 11, color: C.line }}>{relativeTime(attempt.createdAt)}</div>
+                    </div>
+                  );
+                }) : (
+                  <div style={{ fontSize: 13, color: C.soft, padding: '8px 0' }}>No callback attempts yet. ⚡ Sample data</div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div style={{ height: 1, background: C.line, margin: '16px 0' }} />
+
           {/* Status stepper */}
           <div style={{ fontSize: 11, color: C.soft, marginBottom: 8, textTransform: 'uppercase' as const, letterSpacing: '0.07em' }}>Job Status</div>
           <div style={{ display: 'flex', alignItems: 'center', overflowX: 'auto', scrollbarWidth: 'none' as const, marginBottom: 16 }}>
@@ -507,7 +621,7 @@ function LeadDetailSheet({
                     }} />
                     <div style={{ fontSize: 9, color: isDone ? C.mint : isCurrent ? C.orange : C.soft, fontWeight: isCurrent ? 600 : 400, whiteSpace: 'nowrap' }}>{step.label}</div>
                   </div>
-                  {!isLast && <div style={{ flex: 1, minWidth: 16, height: 2, background: isDone ? C.mint : C.line, marginBottom: 14 }} />}
+                  {!isLast && <div style={{ flex: 1, minWidth: 12, height: 2, background: isDone ? C.mint : C.line, marginBottom: 14 }} />}
                 </React.Fragment>
               );
             })}
@@ -565,9 +679,9 @@ function LeadCard({ lead, onClick }: { lead: DemoLead; onClick: () => void }) {
         </div>
         <div style={{ fontSize: 11, color: C.soft, flexShrink: 0 }}>{relativeTime(lead.createdAt)}</div>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' as const }}>
         <span style={priorityBadgeStyle(lead.priority)}>{priorityLabel(lead.priority)}</span>
-        <span style={statusBadgeStyle(lead.status)}>{statusLabel(lead.status)}</span>
+        <span style={statusBadgeStyle(lead.status)}>{statusChipText(lead)}</span>
         <span style={{ fontSize: 11, color: C.mint, marginLeft: 'auto' }}>{fmtMoney(lead.estimatedValue)}</span>
       </div>
     </div>
@@ -581,6 +695,15 @@ function HomeTab({ leads, org, onLeadClick, calEvents = [] }: { leads: DemoLead[
   const weekDays = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(today.getDate() - 3 + i); return d; });
 
   const openLeads = leads.filter(l => l.status !== 'CLOSED_WON' && l.status !== 'CLOSED_LOST').sort((a, b) => {
+    const statusOrder = (st: LeadStatus) => { if (st === 'NEEDS_CALLBACK') return 0; if (st === 'NO_ANSWER') return 1; return 2; };
+    const aO = statusOrder(a.status); const bO = statusOrder(b.status);
+    if (aO !== bO) return aO - bO;
+    if (a.status === 'NEEDS_CALLBACK' && b.status === 'NEEDS_CALLBACK') {
+      return (a.needsCallbackAt ? new Date(a.needsCallbackAt).getTime() : 0) - (b.needsCallbackAt ? new Date(b.needsCallbackAt).getTime() : 0);
+    }
+    if (a.status === 'NO_ANSWER' && b.status === 'NO_ANSWER') {
+      return (a.lastCallbackAt ? new Date(a.lastCallbackAt).getTime() : 0) - (b.lastCallbackAt ? new Date(b.lastCallbackAt).getTime() : 0);
+    }
     const order: Record<Priority, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
     return order[a.priority] - order[b.priority];
   });
@@ -604,6 +727,38 @@ function HomeTab({ leads, org, onLeadClick, calEvents = [] }: { leads: DemoLead[
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: C.mint }}>▲ 12% vs last month</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: C.soft }}>📞 {org.callsAnswered} calls answered</div>
+        </div>
+      </div>
+
+      {/* Pipeline tiles */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+        <div style={{ background: C.card, border: `1px solid rgba(249,115,22,0.3)`, borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>🔥</div>
+          <div style={{ fontSize: 11, color: C.orange, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Needs Callback</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
+            {leads.filter(l => l.status === 'NEEDS_CALLBACK').length}
+          </div>
+        </div>
+        <div style={{ background: C.card, border: `1px solid rgba(251,191,36,0.25)`, borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>🔁</div>
+          <div style={{ fontSize: 11, color: C.warn, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Try Again</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
+            {leads.filter(l => l.status === 'NO_ANSWER').length}
+          </div>
+        </div>
+        <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>✓</div>
+          <div style={{ fontSize: 11, color: C.mint, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Contacted</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
+            {leads.filter(l => l.status === 'CONTACTED').length}
+          </div>
+        </div>
+        <div style={{ background: C.card, border: `1px solid rgba(52,211,153,0.25)`, borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>💰</div>
+          <div style={{ fontSize: 11, color: C.mint, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Won This Mo</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
+            {fmtMoney(org.monthlyRecovered)}
+          </div>
         </div>
       </div>
 
@@ -660,7 +815,12 @@ function LeadsTab({ leads, onLeadClick }: { leads: DemoLead[]; onLeadClick: (l: 
     if (filter === 'Won') return l.status === 'CLOSED_WON';
     if (filter === 'Lost') return l.status === 'CLOSED_LOST';
     return true;
-  }).filter(l => !query || l.name.toLowerCase().includes(query.toLowerCase()) || l.phone.includes(query) || l.jobDescription.toLowerCase().includes(query.toLowerCase()));
+  }).filter(l => !query || l.name.toLowerCase().includes(query.toLowerCase()) || l.phone.includes(query) || l.jobDescription.toLowerCase().includes(query.toLowerCase())).sort((a, b) => {
+    const statusOrder = (st: LeadStatus) => { if (st === 'NEEDS_CALLBACK') return 0; if (st === 'NO_ANSWER') return 1; return 2; };
+    const aO = statusOrder(a.status); const bO = statusOrder(b.status);
+    if (aO !== bO) return aO - bO;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
 
   return (
     <>
@@ -911,12 +1071,13 @@ function DemoShell() {
   const [leads, setLeads] = useState<DemoLead[]>(() => {
     const now = Date.now();
     return [
-      { id: 'L1', name: 'Marcus Webb', phone: '(404) 555-0183', jobType: 'Emergency Leak', jobDescription: 'Water heater burst in basement, flooding', status: 'NEW', priority: 'URGENT', estimatedValue: 1800, createdAt: new Date(now - 3600000).toISOString(), transcript: 'Caller: Hi, my water heater just burst...\nTara: I\'m so sorry to hear that! This sounds like an emergency. Let me connect you with the team right away. Can I get your address?\nCaller: 142 Oakwood Drive...\nTara: Got it. Someone will call you back within 15 minutes. I\'ve marked this as urgent.' },
-      { id: 'L2', name: 'Sandra Kim', phone: '(770) 555-0247', jobType: 'Drain Cleaning', jobDescription: 'Kitchen sink slow drain, needs snaking', status: 'CONTACTED', priority: 'MEDIUM', estimatedValue: 275, createdAt: new Date(now - 86400000).toISOString(), transcript: 'Caller: Hi, my kitchen sink is draining really slowly...\nTara: I can definitely help with that! Is this a residential or commercial property?\nCaller: Residential, single family home.\nTara: Perfect. We can typically get someone out within 24-48 hours for a drain cleaning. What time works best?' },
-      { id: 'L3', name: 'David Osei', phone: '(404) 555-0319', jobType: 'Water Heater Install', jobDescription: 'Replace 15-yr old water heater, tankless preferred', status: 'QUALIFIED', priority: 'HIGH', estimatedValue: 3200, createdAt: new Date(now - 172800000).toISOString(), transcript: 'Caller: Looking to replace my old water heater...\nTara: Great timing! Tankless water heaters are very popular right now. What\'s the size of your home?\nCaller: About 2,400 square feet, 3 bathrooms.\nTara: For that size, I\'d recommend a 199,000 BTU unit. We can have someone come out for a free estimate.' },
-      { id: 'L4', name: 'Rachel Torres', phone: '(678) 555-0088', jobType: 'Pipe Repair', jobDescription: 'Burst pipe under slab, water damage visible', status: 'PROPOSAL', priority: 'URGENT', estimatedValue: 4500, createdAt: new Date(now - 259200000).toISOString(), transcript: 'Caller: We have water coming up through the floor...\nTara: That sounds like a slab leak — that\'s serious and I want to make sure we get someone out to you today. Are you home right now?\nCaller: Yes, I\'m here.\nTara: I\'m alerting the team right now. You should receive a callback in under 10 minutes.' },
-      { id: 'L5', name: 'James Holley', phone: '(404) 555-0552', jobType: 'Toilet Repair', jobDescription: 'Running toilet, flapper replacement', status: 'CLOSED_WON', priority: 'LOW', estimatedValue: 125, createdAt: new Date(now - 432000000).toISOString(), transcript: 'Caller: My toilet keeps running...\nTara: That\'s usually a quick fix! Is it running constantly or intermittently?\nCaller: Constantly.\nTara: Sounds like a flapper. We can get someone out same-day if you\'re flexible. Does 2pm or 4pm work?' },
-      { id: 'L6', name: 'Angela Price', phone: '(770) 555-0731', jobType: 'Faucet Install', jobDescription: 'Replace kitchen faucet, customer has new faucet', status: 'NEW', priority: 'MEDIUM', estimatedValue: 150, createdAt: new Date(now - 7200000).toISOString(), transcript: 'Caller: Hi, I bought a new kitchen faucet and need someone to install it...\nTara: That\'s a quick job, usually under an hour. Do you have the faucet already?\nCaller: Yes, it\'s a Moen pull-down sprayer.\nTara: Perfect. When are you available? We have openings this week.' },
+      { id: 'L1', name: 'Marcus Webb', phone: '(404) 555-0183', jobType: 'Emergency Leak', jobDescription: 'Water heater burst in basement, flooding', status: 'NEEDS_CALLBACK', priority: 'URGENT', estimatedValue: 1800, needsCallbackAt: new Date(now - 20*60000).toISOString(), createdAt: new Date(now - 3600000).toISOString(), transcript: 'Caller: Hi, my water heater just burst...\nTara: I\'m so sorry to hear that! This sounds like an emergency. Let me connect you with the team right away. Can I get your address?\nCaller: 142 Oakwood Drive...\nTara: Got it. Someone will call you back within 15 minutes. I\'ve marked this as urgent.', callbackAttempts: [] },
+      { id: 'L2', name: 'Sandra Kim', phone: '(770) 555-0247', jobType: 'Drain Cleaning', jobDescription: 'Kitchen sink slow drain, needs snaking', status: 'NO_ANSWER', priority: 'MEDIUM', estimatedValue: 275, callbackCount: 2, lastCallbackAt: new Date(now - 180*60000).toISOString(), createdAt: new Date(now - 86400000).toISOString(), transcript: 'Caller: Hi, my kitchen sink is draining really slowly...\nTara: I can definitely help with that! Is this a residential or commercial property?\nCaller: Residential, single family home.\nTara: Perfect. We can typically get someone out within 24-48 hours for a drain cleaning. What time works best?', callbackAttempts: [{ id: 'CA1', outcome: 'NO_ANSWER', createdAt: new Date(now - 180*60000).toISOString() }, { id: 'CA2', outcome: 'VOICEMAIL', createdAt: new Date(now - 360*60000).toISOString() }] },
+      { id: 'L3', name: 'David Osei', phone: '(404) 555-0319', jobType: 'Water Heater Install', jobDescription: 'Replace 15-yr old water heater, tankless preferred', status: 'QUOTED', priority: 'HIGH', estimatedValue: 3200, createdAt: new Date(now - 172800000).toISOString(), transcript: 'Caller: Looking to replace my old water heater...\nTara: Great timing! Tankless water heaters are very popular right now. What\'s the size of your home?\nCaller: About 2,400 square feet, 3 bathrooms.\nTara: For that size, I\'d recommend a 199,000 BTU unit. We can have someone come out for a free estimate.', callbackAttempts: [] },
+      { id: 'L4', name: 'Rachel Torres', phone: '(678) 555-0088', jobType: 'Pipe Repair', jobDescription: 'Burst pipe under slab, water damage visible', status: 'BOOKED', priority: 'URGENT', estimatedValue: 4500, createdAt: new Date(now - 259200000).toISOString(), transcript: 'Caller: We have water coming up through the floor...\nTara: That sounds like a slab leak — that\'s serious and I want to make sure we get someone out to you today. Are you home right now?\nCaller: Yes, I\'m here.\nTara: I\'m alerting the team right now. You should receive a callback in under 10 minutes.', callbackAttempts: [] },
+      { id: 'L5', name: 'James Holley', phone: '(404) 555-0552', jobType: 'Toilet Repair', jobDescription: 'Running toilet, flapper replacement', status: 'CLOSED_WON', priority: 'LOW', estimatedValue: 125, wonValue: 125, createdAt: new Date(now - 432000000).toISOString(), transcript: 'Caller: My toilet keeps running...\nTara: That\'s usually a quick fix! Is it running constantly or intermittently?\nCaller: Constantly.\nTara: Sounds like a flapper. We can get someone out same-day if you\'re flexible. Does 2pm or 4pm work?', callbackAttempts: [] },
+      { id: 'L6', name: 'Angela Price', phone: '(770) 555-0731', jobType: 'Faucet Install', jobDescription: 'Replace kitchen faucet, customer has new faucet', status: 'CONTACTED', priority: 'MEDIUM', estimatedValue: 150, createdAt: new Date(now - 7200000).toISOString(), transcript: 'Caller: Hi, I bought a new kitchen faucet and need someone to install it...\nTara: That\'s a quick job, usually under an hour. Do you have the faucet already?\nCaller: Yes, it\'s a Moen pull-down sprayer.\nTara: Perfect. When are you available? We have openings this week.', callbackAttempts: [] },
+      { id: 'L7', name: 'Kevin Park', phone: '(404) 555-0801', jobType: 'HVAC', jobDescription: 'AC not cooling, needs service call', status: 'CLOSED_LOST', priority: 'MEDIUM', estimatedValue: 350, lostReason: 'Went with another company', createdAt: new Date(now - 7*86400000).toISOString(), transcript: 'Caller: Hi my AC is not cooling...\nTara: Sorry to hear that! What\'s the brand and approximate age of your unit?\nCaller: It\'s a Carrier, about 8 years old.\nTara: Got it. We can have a technician out to diagnose it. Would tomorrow work for you?', callbackAttempts: [] },
     ];
   });
 

@@ -46,7 +46,11 @@ type LeadStatus =
   | 'PROPOSAL'
   | 'CLOSED_WON'
   | 'CLOSED_LOST'
-  | 'UNQUALIFIED';
+  | 'UNQUALIFIED'
+  | 'NEEDS_CALLBACK'
+  | 'NO_ANSWER'
+  | 'QUOTED'
+  | 'BOOKED';
 
 type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 type CalMode = 'Week' | 'Month' | 'Year';
@@ -58,6 +62,14 @@ interface Activity {
   description: string;
   createdAt: string;
   metadata?: Record<string, unknown>;
+}
+
+interface CallbackAttempt {
+  id: string;
+  outcome: 'REACHED' | 'NO_ANSWER' | 'VOICEMAIL' | 'WRONG_NUMBER';
+  note?: string | null;
+  durationSecs?: number | null;
+  createdAt: string;
 }
 
 interface CallLog {
@@ -79,10 +91,16 @@ interface Lead {
   status: LeadStatus;
   priority: Priority;
   estimatedValue?: number | null;
+  wonValue?: number | null;
+  lostReason?: string | null;
+  callbackCount?: number;
+  lastCallbackAt?: string | null;
+  needsCallbackAt?: string | null;
   createdAt: string;
   updatedAt: string;
   activities?: Activity[];
   calls?: CallLog[];
+  callbackAttempts?: CallbackAttempt[];
 }
 
 interface PortalStats {
@@ -98,6 +116,10 @@ interface PortalStats {
   orgPhone?: string;
   plan: string;
   planStatus: string;
+  needsCallback?: number;
+  noAnswer?: number;
+  contactedCount?: number;
+  contactedRate?: number;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -112,7 +134,7 @@ function priorityLabel(p: Priority): string {
   return map[p] || 'Normal';
 }
 
-function statusLabel(s: LeadStatus): string {
+function statusLabel(st: LeadStatus): string {
   const map: Record<LeadStatus, string> = {
     NEW: 'New',
     CONTACTED: 'Contacted',
@@ -121,8 +143,40 @@ function statusLabel(s: LeadStatus): string {
     CLOSED_WON: 'Won',
     CLOSED_LOST: 'Lost',
     UNQUALIFIED: 'Unqualified',
+    NEEDS_CALLBACK: 'Needs Callback',
+    NO_ANSWER: 'No Answer',
+    QUOTED: 'Quoted',
+    BOOKED: 'Booked',
   };
-  return map[s] || s;
+  return map[st] || st;
+}
+
+function statusChipInfo(lead: Lead): { emoji: string; label: string; color: string; bg: string } {
+  const { status, callbackCount, lastCallbackAt } = lead;
+  if (status === 'NEEDS_CALLBACK') {
+    return { emoji: '🔔', label: 'Needs callback', color: '#F97316', bg: 'rgba(249,115,22,0.15)' };
+  }
+  if (status === 'NO_ANSWER') {
+    const attempts = callbackCount ?? 0;
+    const ago = lastCallbackAt ? relativeTime(lastCallbackAt) : '';
+    return { emoji: '🔁', label: `${attempts} attempt${attempts !== 1 ? 's' : ''}${ago ? ' · ' + ago : ''}`, color: '#FBBF24', bg: 'rgba(251,191,36,0.15)' };
+  }
+  if (status === 'CONTACTED') {
+    return { emoji: '✓', label: 'Contacted', color: '#34D399', bg: 'rgba(52,211,153,0.15)' };
+  }
+  if (status === 'QUOTED' || status === 'PROPOSAL') {
+    return { emoji: '📋', label: 'Quoted', color: '#60A5FA', bg: 'rgba(96,165,250,0.15)' };
+  }
+  if (status === 'BOOKED') {
+    return { emoji: '📅', label: 'Booked', color: '#34D399', bg: 'rgba(52,211,153,0.2)' };
+  }
+  if (status === 'CLOSED_WON') {
+    return { emoji: '✓', label: 'Won', color: '#34D399', bg: 'rgba(52,211,153,0.2)' };
+  }
+  if (status === 'CLOSED_LOST') {
+    return { emoji: '✗', label: 'Lost', color: '#EF4444', bg: 'rgba(239,68,68,0.15)' };
+  }
+  return { emoji: '', label: statusLabel(status), color: '#9CAFC5', bg: 'rgba(156,175,197,0.15)' };
 }
 
 function relativeTime(dateStr: string): string {
@@ -158,9 +212,11 @@ function getStatusBadgeClass(st: LeadStatus, cssModule: typeof s): string {
 
 const LEAD_STATUSES: { key: LeadStatus; label: string }[] = [
   { key: 'NEW', label: 'New' },
+  { key: 'NEEDS_CALLBACK', label: 'Needs Callback' },
+  { key: 'NO_ANSWER', label: 'No Answer' },
   { key: 'CONTACTED', label: 'Contacted' },
-  { key: 'QUALIFIED', label: 'Qualified' },
-  { key: 'PROPOSAL', label: 'Quoted' },
+  { key: 'QUOTED', label: 'Quoted' },
+  { key: 'BOOKED', label: 'Booked' },
   { key: 'CLOSED_WON', label: 'Won' },
   { key: 'CLOSED_LOST', label: 'Lost' },
 ];
@@ -317,6 +373,40 @@ function WonModal({
           >
             Confirm Win ✓
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Lost Modal ──────────────────────────────────────────────────────────────
+
+function LostModal({
+  lead,
+  onConfirm,
+  onCancel,
+}: {
+  lead: Lead;
+  onConfirm: (reason: string) => void;
+  onCancel: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  return (
+    <div className={s.modalOverlay} onClick={onCancel}>
+      <div className={s.modal} onClick={(e) => e.stopPropagation()}>
+        <div className={s.modalTitle}>Mark as Lost</div>
+        <div className={s.modalDesc}>
+          Mark <strong>{lead.name || lead.phone}</strong> as lost?
+        </div>
+        <input
+          className={s.modalInput}
+          placeholder="Reason (optional)"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <div className={s.modalActions}>
+          <button className={s.btnCancel} onClick={onCancel}>Cancel</button>
+          <button className={s.btnConfirmWon} onClick={() => onConfirm(reason)} style={{ background: '#EF4444' }}>Confirm</button>
         </div>
       </div>
     </div>
@@ -489,18 +579,37 @@ function LeadDetailSheet({
   onClose,
   onStatusChange,
   onMarkWon,
+  onMarkLost,
+  onCallbackAttempt,
   onToast,
 }: {
   lead: Lead;
   onClose: () => void;
   onStatusChange: (id: string, status: LeadStatus) => void;
   onMarkWon: (lead: Lead) => void;
+  onMarkLost: (lead: Lead) => void;
+  onCallbackAttempt: (leadId: string, outcome: CallbackAttempt['outcome']) => void;
   onToast: (msg: string) => void;
 }) {
   const [showTranscript, setShowTranscript] = useState(false);
   const [showBilling, setShowBilling] = useState(false);
+  const [showCallbackHistory, setShowCallbackHistory] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
   const [showConversation, setShowConversation] = useState(false);
+  const [showCallbackSheet, setShowCallbackSheet] = useState(false);
+  const hasTappedCallRef = useRef<boolean>(false);
+
+  // visibilitychange: when user returns to app after tapping Call
+  useEffect(() => {
+    const handler = () => {
+      if (document.visibilityState === 'visible' && hasTappedCallRef.current) {
+        hasTappedCallRef.current = false;
+        setShowCallbackSheet(true);
+      }
+    };
+    document.addEventListener('visibilitychange', handler);
+    return () => document.removeEventListener('visibilitychange', handler);
+  }, []);
 
   // Check recording consent disclosure
   useEffect(() => {
@@ -515,7 +624,7 @@ function LeadDetailSheet({
   const [signedRecordingUrl, setSignedRecordingUrl] = React.useState<string | null>(null);
   const hasRecording = !!latestCall?.hasRecording;
 
-  // Fetch signed URL when lead detail opens (never store the URL longer than needed)
+  // Fetch signed URL when lead detail opens
   React.useEffect(() => {
     if (!lead || !latestCall?.hasRecording) { setSignedRecordingUrl(null); return; }
     let cancelled = false;
@@ -523,24 +632,31 @@ function LeadDetailSheet({
       .then(r => r.ok ? r.json() : null)
       .then(d => { if (!cancelled && d?.signedUrl) setSignedRecordingUrl(d.signedUrl); })
       .catch(() => {});
-    // Clear signed URL after expiry (5 min)
     const t = setTimeout(() => setSignedRecordingUrl(null), 4.5 * 60 * 1000);
     return () => { cancelled = true; clearTimeout(t); };
   }, [lead?.id, latestCall?.hasRecording]);
 
-  // Map Prisma status to display stepper steps
+  // Stepper steps (expanded pipeline)
   const stepperSteps: { key: LeadStatus; label: string }[] = [
-    { key: 'NEW', label: 'New' },
+    { key: 'NEEDS_CALLBACK', label: 'Callback' },
+    { key: 'NO_ANSWER', label: 'No Answer' },
     { key: 'CONTACTED', label: 'Contacted' },
-    { key: 'PROPOSAL', label: 'Quoted' },
+    { key: 'QUOTED', label: 'Quoted' },
+    { key: 'BOOKED', label: 'Booked' },
     { key: 'CLOSED_WON', label: 'Won' },
     { key: 'CLOSED_LOST', label: 'Lost' },
   ];
 
-  const currentStepIdx = stepperSteps.findIndex((st) => st.key === lead.status);
+  // For legacy NEW/QUALIFIED/PROPOSAL statuses, map to nearest step
+  const normalizedStatus: LeadStatus = lead.status === 'NEW' ? 'NEEDS_CALLBACK'
+    : lead.status === 'QUALIFIED' ? 'CONTACTED'
+    : lead.status === 'PROPOSAL' ? 'QUOTED'
+    : lead.status;
+  const currentStepIdx = stepperSteps.findIndex((st) => st.key === normalizedStatus);
 
-  function handleCall() {
+  function handleCallBack() {
     if (lead.phone) {
+      hasTappedCallRef.current = true;
       window.location.href = `tel:${lead.phone}`;
     }
   }
@@ -549,15 +665,26 @@ function LeadDetailSheet({
     onToast('💬 Texting customers is coming soon');
   }
 
+  function handleStepClick(step: { key: LeadStatus; label: string }) {
+    if (step.key === 'CLOSED_WON') {
+      onMarkWon(lead);
+    } else if (step.key === 'CLOSED_LOST') {
+      onMarkLost(lead);
+    } else {
+      onStatusChange(lead.id, step.key);
+    }
+  }
+
+  const callbackCount = lead.callbackCount ?? 0;
+  const showNoAnswerBanner = callbackCount >= 3 && lead.status === 'NO_ANSWER';
+
   return (
     <div className={s.sheetOverlay} onClick={onClose}>
       <div className={s.sheet} onClick={(e) => e.stopPropagation()}>
         {/* Handle bar */}
         <div className={s.sheetHandle}>
           <div className={s.sheetPill} />
-          <button className={s.sheetClose} onClick={onClose}>
-            ✕
-          </button>
+          <button className={s.sheetClose} onClick={onClose}>✕</button>
         </div>
 
         <div className={s.sheetBody}>
@@ -566,6 +693,39 @@ function LeadDetailSheet({
               <ConversationView lead={lead} onBack={() => setShowConversation(false)} onToast={onToast} />
             </div>
           )}
+
+          {/* "How did it go?" callback sheet */}
+          {showCallbackSheet && (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 120, background: 'rgba(8,14,25,0.85)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setShowCallbackSheet(false)}>
+              <div style={{ background: 'var(--card)', borderRadius: '20px 20px 0 0', padding: '20px 16px 40px', width: '100%', boxSizing: 'border-box' as const }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ width: 36, height: 4, background: 'var(--line)', borderRadius: 2, margin: '0 auto 16px' }} />
+                <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 18, color: 'var(--white)', marginBottom: 4 }}>How did it go?</div>
+                <div style={{ fontSize: 13, color: 'var(--soft)', marginBottom: 16 }}>{lead.name || lead.phone} · {lead.phone}</div>
+                {([
+                  { outcome: 'REACHED' as const, emoji: '✓', label: 'I reached them', color: '#34D399', bg: 'rgba(52,211,153,0.15)' },
+                  { outcome: 'NO_ANSWER' as const, emoji: '📞', label: 'No answer', color: '#FBBF24', bg: 'rgba(251,191,36,0.12)' },
+                  { outcome: 'VOICEMAIL' as const, emoji: '📢', label: 'Left voicemail', color: '#FBBF24', bg: 'rgba(251,191,36,0.12)' },
+                  { outcome: 'WRONG_NUMBER' as const, emoji: '✗', label: 'Wrong number', color: '#EF4444', bg: 'rgba(239,68,68,0.12)' },
+                ] as const).map((opt) => (
+                  <button key={opt.outcome}
+                    onClick={() => {
+                      setShowCallbackSheet(false);
+                      onCallbackAttempt(lead.id, opt.outcome);
+                    }}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left' as const, background: opt.bg, border: `1px solid ${opt.color}30`, borderRadius: 10, color: opt.color, fontSize: 15, fontWeight: 600, padding: '14px 16px', marginBottom: 10, cursor: 'pointer' }}
+                  >
+                    <span style={{ fontSize: 18 }}>{opt.emoji}</span> {opt.label}
+                  </button>
+                ))}
+                <button onClick={() => setShowCallbackSheet(false)}
+                  style={{ width: '100%', background: 'transparent', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--soft)', fontSize: 14, padding: '12px', cursor: 'pointer', marginTop: 4 }}
+                >
+                  Skip
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Recording consent disclosure */}
           {showDisclosure && (
             <div className={s.disclosureBanner}>
@@ -579,9 +739,14 @@ function LeadDetailSheet({
             <span className={`${s.badge} ${getLeadBadgeClass(lead.priority, s)}`}>
               {priorityLabel(lead.priority)}
             </span>
-            <span className={getStatusBadgeClass(lead.status, s)}>
-              {statusLabel(lead.status)}
-            </span>
+            {(() => {
+              const chip = statusChipInfo(lead);
+              return (
+                <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: chip.bg, color: chip.color }}>
+                  {chip.emoji} {chip.label}
+                </span>
+              );
+            })()}
           </div>
 
           {lead.phone && (
@@ -595,16 +760,31 @@ function LeadDetailSheet({
             <div className={s.sheetDesc}>{lead.jobDescription}</div>
           )}
 
-          {/* 3 action buttons */}
+          {/* 3+ no-answers banner */}
+          {showNoAnswerBanner && (
+            <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '12px 14px', marginBottom: 12, fontSize: 13, color: '#EF4444', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' as const }}>
+              <span>⚠️ {callbackCount} no-answers. Mark this lead as Lost?</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button onClick={() => onMarkLost(lead)} style={{ background: '#EF4444', color: 'white', border: 'none', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>Yes, lost</button>
+                <button onClick={() => onStatusChange(lead.id, 'NO_ANSWER')} style={{ background: 'transparent', color: '#9CAFC5', border: '1px solid #27374D', borderRadius: 8, padding: '6px 12px', fontSize: 12, cursor: 'pointer' }}>Keep trying</button>
+              </div>
+            </div>
+          )}
+
+          {/* 📞 Call back button (prominent) */}
+          <button
+            onClick={handleCallBack}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', background: 'linear-gradient(135deg, #B87333, #F97316)', border: 'none', borderRadius: 12, color: 'white', fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 16, padding: '14px 20px', cursor: 'pointer', marginBottom: 12 }}
+          >
+            📞 Call back {lead.name ? lead.name.split(' ')[0] : ''}
+          </button>
+
+          {/* Secondary action buttons */}
           <div className={s.actionRow}>
-            <button className={s.btnPrimary} onClick={handleCall}>
-              <span className={s.btnIcon}>📞</span>
-              Call
-            </button>
             <button className={s.btnSecondary} onClick={handleText}>
               <span className={s.btnIcon}>💬</span>
               Text
-              <span className={s.comingSoon}>coming soon</span>
+              <span className={s.comingSoon}>soon</span>
             </button>
             <button
               className={s.btnMint}
@@ -631,23 +811,13 @@ function LeadDetailSheet({
               <>
                 <MicIcon />
                 {signedRecordingUrl ? (
-                  <audio
-                    className={s.audioPlayer}
-                    controls
-                    src={signedRecordingUrl}
-                  />
+                  <audio className={s.audioPlayer} controls src={signedRecordingUrl} />
                 ) : (
-                  <div className={s.recordingComingSoon}>
-                    <MicIcon />
-                    <span>Loading recording…</span>
-                  </div>
+                  <div className={s.recordingComingSoon}><MicIcon /><span>Loading recording…</span></div>
                 )}
               </>
             ) : (
-              <div className={s.recordingComingSoon}>
-                <MicIcon />
-                <span>Call recording — Coming soon</span>
-              </div>
+              <div className={s.recordingComingSoon}><MicIcon /><span>Call recording — Coming soon</span></div>
             )}
           </div>
 
@@ -661,19 +831,14 @@ function LeadDetailSheet({
 
           {/* Transcript fold */}
           <div className={s.fold}>
-            <div
-              className={s.foldHeader}
-              onClick={() => setShowTranscript((v) => !v)}
-            >
+            <div className={s.foldHeader} onClick={() => setShowTranscript((v) => !v)}>
               <div className={s.foldLabel}>📝 Transcript</div>
               <ChevronDownIcon open={showTranscript} />
             </div>
             {showTranscript && (
               <div className={s.foldContent}>
                 {latestCall?.transcription ? (
-                  <div className={s.transcriptText}>
-                    {latestCall.transcription}
-                  </div>
+                  <div className={s.transcriptText}>{latestCall.transcription}</div>
                 ) : (
                   <div className={s.taraSummaryText}>No transcript available yet.</div>
                 )}
@@ -683,31 +848,60 @@ function LeadDetailSheet({
 
           <div className={s.divider} />
 
+          {/* 📞 Callback History */}
+          <div className={s.fold}>
+            <div className={s.foldHeader} onClick={() => setShowCallbackHistory((v) => !v)}>
+              <div className={s.foldLabel}>📞 Callback History</div>
+              <ChevronDownIcon open={showCallbackHistory} />
+            </div>
+            {showCallbackHistory && (
+              <div className={s.foldContent}>
+                {lead.callbackAttempts && lead.callbackAttempts.length > 0 ? (
+                  <div className={s.activityList}>
+                    {lead.callbackAttempts.map((attempt) => {
+                      const outcomeLabel = {
+                        REACHED: '✓ Reached',
+                        NO_ANSWER: 'No answer',
+                        VOICEMAIL: 'Left voicemail',
+                        WRONG_NUMBER: '✗ Wrong number',
+                      }[attempt.outcome] || attempt.outcome;
+                      return (
+                        <div key={attempt.id} className={s.activityItem}>
+                          <div className={s.activityDot} />
+                          <div className={s.activityText}>{outcomeLabel}{attempt.note ? ` — ${attempt.note}` : ''}</div>
+                          <div className={s.activityTime}>{relativeTime(attempt.createdAt)}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className={s.taraSummaryText}>No callback attempts yet.</div>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={s.divider} />
+
           {/* Job status stepper */}
-          <div
-            style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.07em' }}
-          >
+          <div style={{ fontSize: 11, color: 'var(--soft)', marginBottom: 8, textTransform: 'uppercase', letterSpacing: '0.07em' }}>
             Job Status
           </div>
           <div className={s.statusStepper}>
             {stepperSteps.map((step, idx) => {
-              const isDone =
-                currentStepIdx > idx ||
-                (currentStepIdx === idx && step.key === 'CLOSED_WON');
+              const isDone = currentStepIdx > idx || (currentStepIdx === idx && step.key === 'CLOSED_WON');
               const isCurrent = currentStepIdx === idx;
               const isLast = idx === stepperSteps.length - 1;
               return (
                 <React.Fragment key={step.key}>
                   <div
                     className={`${s.stepItem} ${isDone ? s.done : ''} ${isCurrent ? s.current : ''}`}
-                    onClick={() => onStatusChange(lead.id, step.key)}
+                    onClick={() => handleStepClick(step)}
                   >
                     <div className={s.stepDot} />
                     <div className={s.stepLabel}>{step.label}</div>
                   </div>
-                  {!isLast && (
-                    <div className={`${s.stepConnector} ${isDone ? s.done : ''}`} />
-                  )}
+                  {!isLast && <div className={`${s.stepConnector} ${isDone ? s.done : ''}`} />}
                 </React.Fragment>
               );
             })}
@@ -717,10 +911,7 @@ function LeadDetailSheet({
 
           {/* Action history */}
           <div className={s.fold}>
-            <div
-              className={s.foldHeader}
-              onClick={() => setShowBilling((v) => !v)}
-            >
+            <div className={s.foldHeader} onClick={() => setShowBilling((v) => !v)}>
               <div className={s.foldLabel}>📋 Action History</div>
               <ChevronDownIcon open={showBilling} />
             </div>
@@ -732,9 +923,7 @@ function LeadDetailSheet({
                       <div key={act.id} className={s.activityItem}>
                         <div className={s.activityDot} />
                         <div className={s.activityText}>{act.description}</div>
-                        <div className={s.activityTime}>
-                          {relativeTime(act.createdAt)}
-                        </div>
+                        <div className={s.activityTime}>{relativeTime(act.createdAt)}</div>
                       </div>
                     ))}
                   </div>
@@ -778,7 +967,7 @@ function HomePage({
     leadsPerDay.set(key, (leadsPerDay.get(key) || 0) + 1);
   });
 
-  // Open leads (not won/lost), sorted by urgency
+  // Open leads (not won/lost), sorted by pipeline priority
   const priorityOrder: Record<Priority, number> = {
     URGENT: 0,
     HIGH: 1,
@@ -792,7 +981,28 @@ function HomePage({
         l.status !== 'CLOSED_LOST' &&
         l.status !== 'UNQUALIFIED'
     )
-    .sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
+    .sort((a, b) => {
+      // Pipeline sort: NEEDS_CALLBACK first (oldest needsCallbackAt), NO_ANSWER next (oldest lastCallbackAt), then priority
+      const statusOrder = (st: LeadStatus) => {
+        if (st === 'NEEDS_CALLBACK') return 0;
+        if (st === 'NO_ANSWER') return 1;
+        return 2;
+      };
+      const aOrder = statusOrder(a.status);
+      const bOrder = statusOrder(b.status);
+      if (aOrder !== bOrder) return aOrder - bOrder;
+      if (a.status === 'NEEDS_CALLBACK' && b.status === 'NEEDS_CALLBACK') {
+        const aTime = a.needsCallbackAt ? new Date(a.needsCallbackAt).getTime() : 0;
+        const bTime = b.needsCallbackAt ? new Date(b.needsCallbackAt).getTime() : 0;
+        return aTime - bTime;
+      }
+      if (a.status === 'NO_ANSWER' && b.status === 'NO_ANSWER') {
+        const aTime = a.lastCallbackAt ? new Date(a.lastCallbackAt).getTime() : 0;
+        const bTime = b.lastCallbackAt ? new Date(b.lastCallbackAt).getTime() : 0;
+        return aTime - bTime;
+      }
+      return priorityOrder[a.priority] - priorityOrder[b.priority];
+    });
 
   const hasEmergency = openLeads.some((l) => l.priority === 'URGENT' && l.status === 'NEW');
 
@@ -832,6 +1042,38 @@ function HomePage({
               </div>
             </>
           )}
+        </div>
+      </div>
+
+      {/* Pipeline tiles */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
+        <div style={{ background: 'var(--card)', border: '1px solid rgba(249,115,22,0.3)', borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>🔥</div>
+          <div style={{ fontSize: 11, color: '#F97316', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Needs Callback</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
+            {stats?.needsCallback ?? leads.filter(l => l.status === 'NEEDS_CALLBACK').length}
+          </div>
+        </div>
+        <div style={{ background: 'var(--card)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>🔁</div>
+          <div style={{ fontSize: 11, color: '#FBBF24', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Try Again</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
+            {stats?.noAnswer ?? leads.filter(l => l.status === 'NO_ANSWER').length}
+          </div>
+        </div>
+        <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>✓</div>
+          <div style={{ fontSize: 11, color: '#34D399', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Contacted</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
+            {stats?.contactedRate != null ? `${stats.contactedRate}%` : '—'}
+          </div>
+        </div>
+        <div style={{ background: 'var(--card)', border: '1px solid rgba(52,211,153,0.25)', borderRadius: 12, padding: '14px 16px' }}>
+          <div style={{ fontSize: 20, marginBottom: 4 }}>💰</div>
+          <div style={{ fontSize: 11, color: '#34D399', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Won This Mo</div>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
+            {stats ? fmtMoney(stats.monthlyRecovered) : '—'}
+          </div>
         </div>
       </div>
 
@@ -901,9 +1143,14 @@ function LeadCard({ lead, onClick }: { lead: Lead; onClick: () => void }) {
         <span className={`${s.badge} ${getLeadBadgeClass(lead.priority, s)}`}>
           {priorityLabel(lead.priority)}
         </span>
-        <span className={getStatusBadgeClass(lead.status, s)}>
-          {statusLabel(lead.status)}
-        </span>
+        {(() => {
+          const chip = statusChipInfo(lead);
+          return (
+            <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: chip.bg, color: chip.color }}>
+              {chip.emoji} {chip.label}
+            </span>
+          );
+        })()}
         {lead.estimatedValue && (
           <span style={{ fontSize: 11, color: 'var(--mint)', marginLeft: 'auto' }}>
             {fmtMoney(lead.estimatedValue)}
@@ -959,6 +1206,26 @@ function LeadsPage({
       (lead.jobDescription?.toLowerCase().includes(q) || false) ||
       (lead.jobType?.toLowerCase().includes(q) || false)
     );
+  }).sort((a, b) => {
+    const statusOrder = (st: LeadStatus) => {
+      if (st === 'NEEDS_CALLBACK') return 0;
+      if (st === 'NO_ANSWER') return 1;
+      return 2;
+    };
+    const aOrder = statusOrder(a.status);
+    const bOrder = statusOrder(b.status);
+    if (aOrder !== bOrder) return aOrder - bOrder;
+    if (a.status === 'NEEDS_CALLBACK' && b.status === 'NEEDS_CALLBACK') {
+      const aTime = a.needsCallbackAt ? new Date(a.needsCallbackAt).getTime() : 0;
+      const bTime = b.needsCallbackAt ? new Date(b.needsCallbackAt).getTime() : 0;
+      return aTime - bTime;
+    }
+    if (a.status === 'NO_ANSWER' && b.status === 'NO_ANSWER') {
+      const aTime = a.lastCallbackAt ? new Date(a.lastCallbackAt).getTime() : 0;
+      const bTime = b.lastCallbackAt ? new Date(b.lastCallbackAt).getTime() : 0;
+      return aTime - bTime;
+    }
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
   return (
@@ -1509,6 +1776,7 @@ export default function PortalPage() {
   const [authed, setAuthed] = useState<boolean | null>(null); // null = checking
   const [toast, setToast] = useState<string | null>(null);
   const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
+  const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
 
   // Session check — redirect to login if not authenticated (prevents 401 console noise)
   useEffect(() => {
@@ -1560,6 +1828,32 @@ export default function PortalPage() {
       });
     }
   }, []);
+
+  // Request notification permission on first visit
+  useEffect(() => {
+    if ('Notification' in window && Notification.permission === 'default') {
+      Notification.requestPermission();
+    }
+  }, []);
+
+  // Periodic check for stale NEEDS_CALLBACK leads (> 15 min)
+  useEffect(() => {
+    const check = () => {
+      const stale = leads.filter(l =>
+        l.status === 'NEEDS_CALLBACK' &&
+        l.needsCallbackAt &&
+        Date.now() - new Date(l.needsCallbackAt).getTime() > 15 * 60 * 1000
+      );
+      if (stale.length > 0 && 'Notification' in window && Notification.permission === 'granted') {
+        new Notification('ForgePipeline: Callback needed', {
+          body: `${stale[0].name || stale[0].phone} has been waiting ${Math.floor((Date.now() - new Date(stale[0].needsCallbackAt!).getTime()) / 60000)}min`,
+          icon: '/tara-avatar.png',
+        });
+      }
+    };
+    const iv = setInterval(check, 60_000);
+    return () => clearInterval(iv);
+  }, [leads]);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -1627,6 +1921,70 @@ export default function PortalPage() {
       }
     } catch {
       showToast('Failed to mark as won');
+    }
+  }
+
+  async function handleMarkLost(lead: Lead, reason: string) {
+    setLostModalLead(null);
+    try {
+      const res = await fetch(`/api/portal/leads/${lead.id}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'CLOSED_LOST', lostReason: reason }),
+      });
+      if (res.ok) {
+        setLeads((prev) =>
+          prev.map((l) => l.id === lead.id ? { ...l, status: 'CLOSED_LOST', lostReason: reason } : l)
+        );
+        if (activeLead?.id === lead.id) {
+          setActiveLead((prev) => prev ? { ...prev, status: 'CLOSED_LOST', lostReason: reason } : prev);
+        }
+        showToast('Lead marked as lost');
+      }
+    } catch {
+      showToast('Failed to mark as lost');
+    }
+  }
+
+  async function handleCallbackAttempt(leadId: string, outcome: CallbackAttempt['outcome']) {
+    try {
+      const res = await fetch('/api/portal/callback-attempts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId, outcome }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        // Optimistic update
+        const newStatus: LeadStatus = outcome === 'REACHED' ? 'CONTACTED' : 'NO_ANSWER';
+        setLeads((prev) =>
+          prev.map((l) =>
+            l.id === leadId
+              ? {
+                  ...l,
+                  status: newStatus,
+                  callbackCount: (l.callbackCount ?? 0) + 1,
+                  lastCallbackAt: new Date().toISOString(),
+                  callbackAttempts: [
+                    { id: data.attempt?.id || Date.now().toString(), outcome, createdAt: new Date().toISOString() },
+                    ...(l.callbackAttempts || []),
+                  ],
+                }
+              : l
+          )
+        );
+        if (activeLead?.id === leadId) {
+          setActiveLead((prev) => prev ? {
+            ...prev,
+            status: newStatus,
+            callbackCount: (prev.callbackCount ?? 0) + 1,
+            lastCallbackAt: new Date().toISOString(),
+          } : prev);
+        }
+        showToast('Logged ✓');
+      }
+    } catch {
+      showToast('Failed to log callback');
     }
   }
 
@@ -1724,6 +2082,8 @@ export default function PortalPage() {
           onClose={() => setActiveLead(null)}
           onStatusChange={handleStatusChange}
           onMarkWon={(lead) => setWonModalLead(lead)}
+          onMarkLost={(lead) => setLostModalLead(lead)}
+          onCallbackAttempt={handleCallbackAttempt}
           onToast={showToast}
         />
       )}
@@ -1734,6 +2094,15 @@ export default function PortalPage() {
           lead={wonModalLead}
           onConfirm={(amount) => handleMarkWon(wonModalLead, amount)}
           onCancel={() => setWonModalLead(null)}
+        />
+      )}
+
+      {/* Lost modal */}
+      {lostModalLead && (
+        <LostModal
+          lead={lostModalLead}
+          onConfirm={(reason) => handleMarkLost(lostModalLead, reason)}
+          onCancel={() => setLostModalLead(null)}
         />
       )}
 
