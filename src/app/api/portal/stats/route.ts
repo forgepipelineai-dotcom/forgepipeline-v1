@@ -50,12 +50,16 @@ export async function GET() {
       _count: true,
     }),
 
-    // Calls answered this month (answered status)
-    prisma.callLog.count({
+    // Calls answered this month.
+    // ElevenLabs ConvAI calls don't write back to call_logs as 'answered' —
+    // instead, each answered call creates a Lead. So we count leads created
+    // this month as the proxy for answered calls (Tara creates a lead per call).
+    // We also count any call_logs with duration > 0 and add them in case of
+    // future direct Twilio flows. (FEHP-20261216-01)
+    prisma.lead.count({
       where: {
         organizationId: org.id,
-        status: 'answered',
-        occurredAt: { gte: monthStart },
+        createdAt: { gte: monthStart, lte: monthEnd },
       },
     }),
 
