@@ -239,31 +239,67 @@ async function upsertLead(data: {
 
 // ─── POST /api/leads/webhook/elevenlabs ───────────────────────────────────────
 
-// ─── HMAC signature verification ────────────────────────────────────────────
+// ─── HMAC signature verification (FAIL CLOSED) ──────────────────────────────────
 // ElevenLabs signs webhooks with ElevenLabs-Signature: v0=<hmac-sha256-hex>
-// Secret is set when creating the webhook in EL dashboard and stored in EL_WEBHOOK_SECRET.
-async function verifyELSignature(req: NextRequest, rawBody: string): Promise<boolean> {
+// FAIL CLOSED: missing secret OR invalid signature OR stale timestamp → 401, nothing written.
+// Timestamp tolerance: 5 minutes to block replay attacks.
+const TIMESTAMP_TOLERANCE_SECS = 5 * 60; // 5 minutes
+
+function verifyELSignature(rawBody: string, sigHeader: string, eventTimestampSecs: number | undefined): {
+  ok: boolean; reason: string;
+} {
   const secret = process.env.EL_WEBHOOK_SECRET;
-  if (!secret) return true; // Not configured yet — allow (until webhook is registered)
-  const sigHeader = req.headers.get('elevenlabs-signature') ?? req.headers.get('ElevenLabs-Signature') ?? '';
-  if (!sigHeader) return false;
+
+  // 1. Secret MUST be configured — fail closed if missing
+  if (!secret || secret.trim() === '') {
+    return { ok: false, reason: 'EL_WEBHOOK_SECRET not configured' };
+  }
+
+  // 2. Signature header MUST be present
+  if (!sigHeader) {
+    return { ok: false, reason: 'Missing ElevenLabs-Signature header' };
+  }
+
+  // 3. Timestamp tolerance — reject replays older than 5 min
+  if (eventTimestampSecs !== undefined) {
+    const ageSecs = Math.floor(Date.now() / 1000) - eventTimestampSecs;
+    if (Math.abs(ageSecs) > TIMESTAMP_TOLERANCE_SECS) {
+      return { ok: false, reason: `Timestamp out of tolerance: age=${ageSecs}s` };
+    }
+  }
+
+  // 4. HMAC-SHA256 verification — constant-time comparison
   // Format: v0=<hex>
   const received = sigHeader.startsWith('v0=') ? sigHeader.slice(3) : sigHeader;
   const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-  // Constant-time comparison
-  if (expected.length !== received.length) return false;
+  if (expected.length !== received.length) {
+    return { ok: false, reason: 'Signature length mismatch' };
+  }
   let diff = 0;
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ received.charCodeAt(i);
-  return diff === 0;
+  if (diff !== 0) {
+    return { ok: false, reason: 'Signature mismatch' };
+  }
+
+  return { ok: true, reason: 'ok' };
 }
 
 export async function POST(req: NextRequest) {
-  // Read raw body for signature verification (must happen before .json())
+  // Read raw body FIRST — required for HMAC verification
   const rawBody = await req.text();
-  const signatureValid = await verifyELSignature(req, rawBody);
+
+  // Parse body early ONLY to extract event_timestamp for replay check.
+  // We re-verify everything below — do NOT trust this until signature passes.
+  let preBody: { event_timestamp?: number } = {};
+  try { preBody = JSON.parse(rawBody); } catch { /* ignored — caught again below */ }
+
+  const sigHeader = req.headers.get('elevenlabs-signature') ?? req.headers.get('ElevenLabs-Signature') ?? '';
+  const { ok: signatureValid, reason } = verifyELSignature(rawBody, sigHeader, preBody.event_timestamp);
+
   if (!signatureValid) {
-    console.error('[elevenlabs webhook] Invalid HMAC signature');
-    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+    // Fail closed — log reason server-side only, never expose to caller
+    console.error('[elevenlabs webhook] Auth rejected:', reason);
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let body: ELWebhookPayload;
