@@ -31,6 +31,11 @@ export async function GET(
       stage: true,
       priority: true,
       estimatedValue: true,
+      wonValue: true,
+      lostReason: true,
+      callbackCount: true,
+      lastCallbackAt: true,
+      needsCallbackAt: true,
       source: true,
       createdAt: true,
       updatedAt: true,
@@ -45,6 +50,12 @@ export async function GET(
           createdAt: true,
           // metadata may contain amounts (OK) but never PII — omit for safety
         },
+      },
+      // Callback attempts (most recent 20)
+      callbackAttempts: {
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { id: true, outcome: true, note: true, durationSecs: true, createdAt: true },
       },
       // Calls — only safe fields; recordingUrl is intentionally excluded
       calls: {

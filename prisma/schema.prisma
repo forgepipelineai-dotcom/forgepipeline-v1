@@ -61,15 +61,16 @@ model Organization {
   updatedAt DateTime @updatedAt
 
   // Relations
-  users        User[]
-  leads        Lead[]
-  campaigns    Campaign[]
-  workflows    Workflow[]
-  calls        CallLog[]
-  appointments Appointment[]
-  messages     Message[]
-  analytics      AnalyticsEvent[]
-  webhooks       WebhookEndpoint[]
+  users            User[]
+  leads            Lead[]
+  campaigns        Campaign[]
+  workflows        Workflow[]
+  calls            CallLog[]
+  appointments     Appointment[]
+  messages         Message[]
+  analytics        AnalyticsEvent[]
+  webhooks         WebhookEndpoint[]
+  callbackAttempts CallbackAttempt[]
   apiKeys        ApiKey[]
   integrations   Integration[]
   knowledgeItems KnowledgeItem[]
@@ -135,21 +136,52 @@ model Lead {
   ghlContactId     String?
   ghlOpportunityId String?
 
+  // Callback pipeline (2026-12-16)
+  lostReason       String?   // free-text reason when CLOSED_LOST
+  wonValue         Float?    // override estimatedValue on win
+  callbackCount    Int       @default(0) // total callback_attempts
+  lastCallbackAt   DateTime? // most recent attempt timestamp
+  needsCallbackAt  DateTime? // when NEEDS_CALLBACK status was set
+
   notes String?
   tags  String[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  organization Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  messages     Message[]
-  calls        CallLog[]
-  appointments Appointment[]
-  activities   LeadActivity[]
+  organization      Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  messages          Message[]
+  calls             CallLog[]
+  appointments      Appointment[]
+  activities        LeadActivity[]
+  callbackAttempts  CallbackAttempt[]
 
   @@index([organizationId, status])
   @@index([organizationId, createdAt])
+  @@index([organizationId, needsCallbackAt]) // for push reminder query
   @@map("leads")
+}
+
+// ─────────────────────────────────────────────
+// CALLBACK ATTEMPTS (owner calling the lead back)
+// ─────────────────────────────────────────────
+model CallbackAttempt {
+  id             String          @id @default(cuid())
+  organizationId String
+  leadId         String
+
+  outcome        CallbackOutcome // reached | no_answer | voicemail | wrong_number
+  note           String?         // owner free-text note
+  durationSecs   Int?            // call duration if reached
+
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  lead         Lead         @relation(fields: [leadId],         references: [id], onDelete: Cascade)
+
+  @@index([organizationId, leadId])
+  @@index([leadId, createdAt])
+  @@map("callback_attempts")
 }
 
 // ─────────────────────────────────────────────
@@ -437,13 +469,28 @@ enum LeadSource {
 }
 
 enum LeadStatus {
+  // Legacy / Tara-originated
   NEW
-  CONTACTED
-  QUALIFIED
-  PROPOSAL
+  UNQUALIFIED
+  // Callback pipeline (2026-12-16)
+  NEEDS_CALLBACK  // Tara answered, owner must call back
+  NO_ANSWER       // Owner tried, lead didn’t pick up
+  // Progress
+  CONTACTED       // Owner reached the lead
+  QUOTED          // Quote given (alias: PROPOSAL)
+  PROPOSAL        // kept for back-compat
+  BOOKED          // Appointment confirmed
+  QUALIFIED       // kept for back-compat
+  // Terminal
   CLOSED_WON
   CLOSED_LOST
-  UNQUALIFIED
+}
+
+enum CallbackOutcome {
+  REACHED
+  NO_ANSWER
+  VOICEMAIL
+  WRONG_NUMBER
 }
 
 enum Priority {

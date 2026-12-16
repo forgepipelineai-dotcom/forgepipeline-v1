@@ -21,88 +21,83 @@ export async function GET() {
   const lastMonthStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
 
-  // Run all queries in parallel
   const [
     currentMonthWon,
     lastMonthWon,
     callsAnswered,
     leadsThisMonth,
-    openLeadCount,
+    needsCallback,
+    noAnswer,
+    contactedCount,
   ] = await Promise.all([
-    // Current month recovered (sum of estimatedValue for CLOSED_WON leads)
+    // "Recovered" = sum of wonValue (or estimatedValue) for CLOSED_WON this month only
     prisma.lead.aggregate({
-      where: {
-        organizationId: org.id,
-        status: 'CLOSED_WON',
-        updatedAt: { gte: monthStart, lte: monthEnd },
-      },
-      _sum: { estimatedValue: true },
+      where: { organizationId: org.id, status: 'CLOSED_WON', updatedAt: { gte: monthStart, lte: monthEnd } },
+      _sum: { wonValue: true, estimatedValue: true },
       _count: true,
     }),
 
-    // Last month recovered
     prisma.lead.aggregate({
-      where: {
-        organizationId: org.id,
-        status: 'CLOSED_WON',
-        updatedAt: { gte: lastMonthStart, lte: lastMonthEnd },
-      },
-      _sum: { estimatedValue: true },
+      where: { organizationId: org.id, status: 'CLOSED_WON', updatedAt: { gte: lastMonthStart, lte: lastMonthEnd } },
+      _sum: { wonValue: true, estimatedValue: true },
       _count: true,
     }),
 
-    // Calls answered this month.
-    // ElevenLabs ConvAI post-call webhook writes call_logs rows with status='answered'.
-    // Until the webhook is live and backfilled, this will be 0 — the UI falls back
-    // to showing 'Leads captured' using the leadsThisMonth field below. (FEHP-20261216-01)
+    // Calls answered this month (from EL webhook call_logs)
     prisma.callLog.count({
-      where: {
-        organizationId: org.id,
-        status: 'answered',
-        occurredAt: { gte: monthStart, lte: monthEnd },
-      },
+      where: { organizationId: org.id, status: 'answered', occurredAt: { gte: monthStart, lte: monthEnd } },
     }),
 
     // Leads captured this month (fallback label when callsAnswered = 0)
     prisma.lead.count({
-      where: {
-        organizationId: org.id,
-        createdAt: { gte: monthStart, lte: monthEnd },
-      },
+      where: { organizationId: org.id, createdAt: { gte: monthStart, lte: monthEnd } },
     }),
 
-    // Open leads (not Won or Lost)
+    // Pipeline tiles
     prisma.lead.count({
-      where: {
-        organizationId: org.id,
-        status: {
-          notIn: ['CLOSED_WON', 'CLOSED_LOST', 'UNQUALIFIED'],
-        },
-      },
+      where: { organizationId: org.id, status: 'NEEDS_CALLBACK' },
+    }),
+
+    prisma.lead.count({
+      where: { organizationId: org.id, status: 'NO_ANSWER' },
+    }),
+
+    prisma.lead.count({
+      where: { organizationId: org.id, status: { in: ['CONTACTED', 'QUOTED', 'PROPOSAL', 'BOOKED', 'QUALIFIED'] } },
     }),
   ]);
 
-  const monthlyRecovered = currentMonthWon._sum.estimatedValue ?? 0;
-  const lastMonthRecovered = lastMonthWon._sum.estimatedValue ?? 0;
+  // wonValue takes precedence over estimatedValue for the recovered metric
+  const wonSum = (s: { wonValue: number | null; estimatedValue: number | null }) =>
+    s.wonValue ?? s.estimatedValue ?? 0;
+  const monthlyRecovered = wonSum(currentMonthWon._sum as { wonValue: number | null; estimatedValue: number | null });
+  const lastMonthRecovered = wonSum(lastMonthWon._sum as { wonValue: number | null; estimatedValue: number | null });
 
-  // Calculate % change vs last month
   let vsLastMonthPct = 0;
   if (lastMonthRecovered > 0) {
-    vsLastMonthPct = Math.round(
-      ((monthlyRecovered - lastMonthRecovered) / lastMonthRecovered) * 100
-    );
+    vsLastMonthPct = Math.round(((monthlyRecovered - lastMonthRecovered) / lastMonthRecovered) * 100);
   } else if (monthlyRecovered > 0) {
     vsLastMonthPct = 100;
   }
+
+  const openLeadCount = needsCallback + noAnswer + contactedCount;
+
+  // Contacted rate = contacted / (contacted + needs_callback + no_answer)
+  const totalActive = needsCallback + noAnswer + contactedCount;
+  const contactedRate = totalActive > 0 ? Math.round((contactedCount / totalActive) * 100) : 0;
 
   return NextResponse.json({
     monthlyRecovered,
     lastMonthRecovered,
     vsLastMonthPct,
-    // If callsAnswered = 0 (webhook not yet live), UI shows leadsThisMonth with 'Leads captured' label
     callsAnswered,
     leadsThisMonth,
     openLeadCount,
+    // Pipeline tiles
+    needsCallback,
+    noAnswer,
+    contactedCount,
+    contactedRate,
     minutesUsed: org.voiceMinutesUsed,
     minutesCap: org.voiceMinuteCap,
     orgName: org.name,
