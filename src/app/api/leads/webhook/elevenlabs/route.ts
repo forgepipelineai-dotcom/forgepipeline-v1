@@ -7,7 +7,9 @@
 // Also: sends owner lead-alert SMS to Trevor within 60s of call end.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { createHmac } from 'crypto';
 import { Pool } from 'pg';
+import { prisma } from '@/lib/db/client';
 
 // ─── Owner SMS alert ─────────────────────────────────────────────────────────
 const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
@@ -237,10 +239,36 @@ async function upsertLead(data: {
 
 // ─── POST /api/leads/webhook/elevenlabs ───────────────────────────────────────
 
+// ─── HMAC signature verification ────────────────────────────────────────────
+// ElevenLabs signs webhooks with ElevenLabs-Signature: v0=<hmac-sha256-hex>
+// Secret is set when creating the webhook in EL dashboard and stored in EL_WEBHOOK_SECRET.
+async function verifyELSignature(req: NextRequest, rawBody: string): Promise<boolean> {
+  const secret = process.env.EL_WEBHOOK_SECRET;
+  if (!secret) return true; // Not configured yet — allow (until webhook is registered)
+  const sigHeader = req.headers.get('elevenlabs-signature') ?? req.headers.get('ElevenLabs-Signature') ?? '';
+  if (!sigHeader) return false;
+  // Format: v0=<hex>
+  const received = sigHeader.startsWith('v0=') ? sigHeader.slice(3) : sigHeader;
+  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
+  // Constant-time comparison
+  if (expected.length !== received.length) return false;
+  let diff = 0;
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ received.charCodeAt(i);
+  return diff === 0;
+}
+
 export async function POST(req: NextRequest) {
+  // Read raw body for signature verification (must happen before .json())
+  const rawBody = await req.text();
+  const signatureValid = await verifyELSignature(req, rawBody);
+  if (!signatureValid) {
+    console.error('[elevenlabs webhook] Invalid HMAC signature');
+    return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+  }
+
   let body: ELWebhookPayload;
   try {
-    body = await req.json();
+    body = JSON.parse(rawBody) as ELWebhookPayload;
   } catch {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
@@ -295,6 +323,45 @@ export async function POST(req: NextRequest) {
     need: redactedNeed,
     notes,
   });
+
+  // ─── Write call_logs record (callsAnswered metric) ─────────────────────────────
+  // Look up org by elevenLabsAgentId so the stats API can count calls per org.
+  const agentId = conv.agent_id ?? '';
+  if (agentId && conv.conversation_id) {
+    try {
+      const org = await prisma.organization.findFirst({
+        where: { elevenLabsAgentId: agentId },
+        select: { id: true },
+      });
+      if (org) {
+        const callerPhone = phone_e164 ?? 'unknown';
+        const durationSecs = typeof conv.call_duration_secs === 'number' ? Math.round(conv.call_duration_secs) : 0;
+        const transcriptText = (conv.transcript ?? [])
+          .map(t => `${t.role === 'agent' ? 'Tara' : 'Caller'}: ${t.message}`)
+          .join('\n');
+        await prisma.callLog.upsert({
+          where: { twilioCallSid: conv.conversation_id }, // repurposed field — unique EL conv ID
+          update: { duration: durationSecs },
+          create: {
+            organizationId: org.id,
+            leadId: leadId ?? undefined,
+            twilioCallSid: conv.conversation_id,
+            from: callerPhone,
+            to: agentId,
+            direction: 'inbound',
+            status: 'answered',
+            duration: durationSecs,
+            transcription: redactPII(transcriptText) ?? undefined,
+            occurredAt: conv.metadata?.start_time_unix_secs
+              ? new Date(Number(conv.metadata.start_time_unix_secs) * 1000)
+              : new Date(),
+          },
+        });
+      }
+    } catch (err) {
+      console.error('[elevenlabs webhook] call_logs write error (non-fatal):', err);
+    }
+  }
 
   // Fire-and-forget owner SMS alert (non-fatal)
   const smsSid = await sendOwnerAlert({

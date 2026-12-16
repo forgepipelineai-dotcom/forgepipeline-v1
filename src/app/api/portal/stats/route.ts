@@ -26,6 +26,7 @@ export async function GET() {
     currentMonthWon,
     lastMonthWon,
     callsAnswered,
+    leadsThisMonth,
     openLeadCount,
   ] = await Promise.all([
     // Current month recovered (sum of estimatedValue for CLOSED_WON leads)
@@ -51,11 +52,18 @@ export async function GET() {
     }),
 
     // Calls answered this month.
-    // ElevenLabs ConvAI calls don't write back to call_logs as 'answered' —
-    // instead, each answered call creates a Lead. So we count leads created
-    // this month as the proxy for answered calls (Tara creates a lead per call).
-    // We also count any call_logs with duration > 0 and add them in case of
-    // future direct Twilio flows. (FEHP-20261216-01)
+    // ElevenLabs ConvAI post-call webhook writes call_logs rows with status='answered'.
+    // Until the webhook is live and backfilled, this will be 0 — the UI falls back
+    // to showing 'Leads captured' using the leadsThisMonth field below. (FEHP-20261216-01)
+    prisma.callLog.count({
+      where: {
+        organizationId: org.id,
+        status: 'answered',
+        occurredAt: { gte: monthStart, lte: monthEnd },
+      },
+    }),
+
+    // Leads captured this month (fallback label when callsAnswered = 0)
     prisma.lead.count({
       where: {
         organizationId: org.id,
@@ -91,7 +99,9 @@ export async function GET() {
     monthlyRecovered,
     lastMonthRecovered,
     vsLastMonthPct,
+    // If callsAnswered = 0 (webhook not yet live), UI shows leadsThisMonth with 'Leads captured' label
     callsAnswered,
+    leadsThisMonth,
     openLeadCount,
     minutesUsed: org.voiceMinutesUsed,
     minutesCap: org.voiceMinuteCap,

@@ -277,7 +277,14 @@ function DemoConversationView({
   const barHeights = [12,20,8,28,16,24,10,20,32,14,22,8,18,28,12,20,24,10,16,30,12,20,8,28,16,22,10,18,26,14,20,8,24,16,20,12,28,10,22,18];
 
   // SMS that Tara sent
-  const smsText = `Hi ${lead.name?.split(' ')[0] || 'there'} — this is Tara from Green Plumbing. I saw you called about ${lead.jobDescription?.toLowerCase() || 'your service request'}. We're on it! When's a good time for a callback?`;
+  // Owner alert text (what Tara texts the BUSINESS OWNER when a lead calls)
+  // Not the caller — texting callers blocked until per-client A2P
+  const timeAgo = (() => {
+    const diff = Date.now() - new Date(lead.createdAt).getTime();
+    const h = Math.floor(diff / 3600000);
+    return h < 1 ? 'just now' : `${h}h ago`;
+  })();
+  const smsText = `📱 New lead from Tara call\nName: ${lead.name}\nPhone: ${lead.phone}\nNeed: ${lead.jobDescription}\nReceived: ${timeAgo}`;
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 1010, background: C.bg, display: 'flex', flexDirection: 'column', overflowY: 'hidden' }}>
@@ -320,7 +327,9 @@ function DemoConversationView({
             <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: 6, flexDirection: b.role === 'tara' ? 'row-reverse' : 'row' }}>
               {/* Avatar */}
               <div style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, background: b.role === 'tara' ? '#B87333' : '#1E2A3B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: 'white' }}>
-                {b.role === 'tara' ? '🤖' : initials[0]}
+                {b.role === 'tara' ? (
+                  <img src="/tara-avatar.png" alt="Tara" width={26} height={26} style={{ borderRadius: '50%', objectFit: 'cover', display: 'block' }} />
+                ) : initials[0]}
               </div>
               {/* Bubble */}
               <div style={{ maxWidth: '75%', padding: '10px 13px', fontSize: 13, lineHeight: 1.5, color: b.role === 'tara' ? 'white' : C.white, background: b.role === 'tara' ? '#B87333' : '#1E2A3B', borderRadius: b.role === 'tara' ? '16px 16px 4px 16px' : '16px 16px 16px 4px' }}>
@@ -331,11 +340,11 @@ function DemoConversationView({
         </div>
 
         {/* Texts section */}
-        <div style={{ padding: '4px 16px 4px', fontSize: 10, color: C.soft, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>💬 TEXTS SENT BY TARA</div>
+        <div style={{ padding: '4px 16px 4px', fontSize: 10, color: C.soft, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>📱 LEAD TEXT TO YOU</div>
         <div style={{ margin: '8px 16px 16px', display: 'flex', justifyContent: 'flex-end' }}>
           <div style={{ maxWidth: '82%', padding: '10px 13px', fontSize: 13, lineHeight: 1.5, color: 'white', background: '#10B981', borderRadius: '16px 16px 4px 16px' }}>
-            {smsText}
-            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 4, textAlign: 'right' as const }}>✓ Delivered</div>
+            <span style={{ whiteSpace: 'pre-line' as const }}>{smsText}</span>
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 4, textAlign: 'right' as const }}>✓ Delivered to you</div>
           </div>
         </div>
       </div>

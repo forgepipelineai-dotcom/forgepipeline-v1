@@ -90,6 +90,7 @@ interface PortalStats {
   lastMonthRecovered: number;
   vsLastMonthPct: number;
   callsAnswered: number;
+  leadsThisMonth?: number;
   openLeadCount: number;
   minutesUsed: number;
   minutesCap: number;
@@ -429,9 +430,13 @@ function ConversationView({ lead, onBack, onToast }: { lead: Lead; onBack: () =>
         {bubbles.length > 0 ? (
           bubbles.map((b, idx) => (
             <div key={idx} style={{ display: 'flex', alignItems: 'flex-end', gap: 6, flexDirection: b.role === 'tara' ? 'row-reverse' : 'row' }}>
-              <div style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, background: b.role === 'tara' ? '#B87333' : '#1E2A3B', color: 'white' }}>
-                {b.role === 'tara' ? 'T' : getInitials(lead.name)}
-              </div>
+              {b.role === 'tara' ? (
+                <img src="/tara-avatar.png" alt="Tara" width={28} height={28} style={{ borderRadius: '50%', flexShrink: 0, objectFit: 'cover' }} />
+              ) : (
+                <div style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, background: '#1E2A3B', color: 'white' }}>
+                  {getInitials(lead.name)}
+                </div>
+              )}
               <div className={b.role === 'tara' ? s.taraBubble : s.callerBubble}>
                 {b.text}
               </div>
@@ -441,10 +446,16 @@ function ConversationView({ lead, onBack, onToast }: { lead: Lead; onBack: () =>
           <div style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', padding: '20px 0' }}>No transcript available yet.</div>
         )}
 
-        {/* Texts section */}
-        <div className={s.convSection}>💬 TEXTS SENT BY TARA</div>
-        <div className={s.smsBubble}>{smsBubble}</div>
-        <div style={{ fontSize: 11, color: 'var(--soft)', textAlign: 'right', marginTop: 2, paddingRight: 4 }}>Sent ✓</div>
+        {/* Texts section — owner lead alert only. Texting callers is blocked until per-client A2P. */}
+        <div className={s.convSection}>📱 LEAD TEXT TO YOU</div>
+        {smsBubble ? (
+          <>
+            <div className={s.smsBubble}>{smsBubble}</div>
+            <div style={{ fontSize: 11, color: 'var(--soft)', textAlign: 'right', marginTop: 2, paddingRight: 4 }}>Delivered ✓</div>
+          </>
+        ) : (
+          <div style={{ fontSize: 12, color: 'var(--soft)', padding: '8px 0' }}>No owner alert text found for this call.</div>
+        )}
 
         {/* Notes to Tara */}
         <div className={s.convSection}>📝 NOTES TO TARA</div>
@@ -815,7 +826,9 @@ function HomePage({
                 {Math.abs(stats.vsLastMonthPct)}% vs last month
               </div>
               <div className={s.bannerStat}>
-                📞 {stats.callsAnswered} calls answered
+                {stats.callsAnswered > 0
+                  ? `📞 ${stats.callsAnswered} calls answered`
+                  : `📋 ${stats.leadsThisMonth ?? 0} leads captured`}
               </div>
             </>
           )}
