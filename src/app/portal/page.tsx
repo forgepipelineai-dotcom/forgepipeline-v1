@@ -268,6 +268,8 @@ const ExternalLinkIcon = () => (
     <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6M15 3h6v6M10 14L21 3" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
+const PlayIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>;
+const PauseIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>;
 
 // ─── Won Modal ────────────────────────────────────────────────────────────────
 
@@ -320,6 +322,155 @@ function WonModal({
   );
 }
 
+// ─── Conversation View ─────────────────────────────────────────────────────────
+
+function parseTranscript(text: string): Array<{role: 'caller'|'tara'; text: string}> {
+  return text.split('\n')
+    .filter((l) => l.includes(':'))
+    .map((l) => {
+      const colonIdx = l.indexOf(':');
+      const role = l.slice(0, colonIdx).trim().toLowerCase();
+      const content = l.slice(colonIdx + 1).trim();
+      return { role: (role.includes('tara') ? 'tara' : 'caller') as 'caller'|'tara', text: content };
+    })
+    .filter((b) => b.text.length > 0);
+}
+
+function ConversationView({ lead, onBack, onToast }: { lead: Lead; onBack: () => void; onToast: (m: string) => void }) {
+  const [noteText, setNoteText] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const latestCall = lead.calls?.[0];
+  const DURATION = latestCall?.duration || 52;
+
+  useEffect(() => {
+    if (playing) {
+      intervalRef.current = setInterval(() => {
+        setProgress((p) => {
+          if (p >= DURATION) { setPlaying(false); return 0; }
+          return p + 0.5;
+        });
+      }, 500);
+    } else {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    }
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [playing, DURATION]);
+
+  const bubbles = latestCall?.transcription ? parseTranscript(latestCall.transcription) : [];
+  const pct = (progress / DURATION) * 100;
+  const bars = Array.from({ length: 40 }, (_, i) => i);
+  const barHeights = [12,20,8,28,16,24,10,20,32,14,22,8,18,28,12,20,24,10,16,30,12,20,8,28,16,22,10,18,26,14,20,8,24,16,20,12,28,10,22,18];
+
+  function padZeroConv(n: number) { return n.toString().padStart(2, '0'); }
+  function getInitials(name: string | null) {
+    return name ? name.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase() : '??';
+  }
+
+  const smsBubble = lead.activities?.find((a) => a.type === 'SMS' || a.type === 'TEXT')?.description
+    ?? `Hi ${lead.name?.split(' ')[0] || 'there'} — this is Tara from your team. I saw you called. We're on it. Reply with a good time for a callback.`;
+
+  return (
+    <div className={s.convWrap}>
+      {/* Header */}
+      <div className={s.convHeader}>
+        <button className={s.convBack} onClick={onBack}>←</button>
+        <div style={{ width: 28, height: 28, background: '#B87333', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: 'white', flexShrink: 0 }}>
+          {getInitials(lead.name)}
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: 'var(--white)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {lead.name || lead.phone}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--soft)' }}>
+            {lead.jobType || 'Inquiry'} · {priorityLabel(lead.priority)}
+          </div>
+        </div>
+      </div>
+
+      <div className={s.convBubblesWrap}>
+        {/* Call header */}
+        {latestCall && (
+          <div className={s.convSection}>
+            📞 CALL · {new Date(latestCall.occurredAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · {padZeroConv(Math.floor(DURATION / 60))}:{padZeroConv(DURATION % 60)}
+          </div>
+        )}
+
+        {/* Waveform player */}
+        <div style={{ background: 'var(--bg)', border: '1px solid var(--line)', borderRadius: 10, padding: 12, marginBottom: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              onClick={() => setPlaying((p) => !p)}
+              style={{ background: '#B87333', border: 'none', color: 'white', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+            >
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2, height: 32, overflow: 'hidden' }}>
+              {bars.map((i) => {
+                const pctBar = (i / bars.length) * 100;
+                const played = pctBar <= pct;
+                const h = barHeights[i % barHeights.length];
+                return (
+                  <div key={i} style={{ flex: 1, height: h, background: played ? '#B87333' : 'var(--line)', borderRadius: 2, transition: 'height 0.3s ease' }} />
+                );
+              })}
+            </div>
+            <span style={{ fontSize: 11, color: 'var(--soft)', flexShrink: 0 }}>
+              {padZeroConv(Math.floor(progress / 60))}:{padZeroConv(Math.floor(progress % 60))}
+            </span>
+          </div>
+          <div style={{ marginTop: 8, height: 3, background: 'var(--line)', borderRadius: 2, overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${pct}%`, background: '#B87333', borderRadius: 2, transition: 'width 0.5s linear' }} />
+          </div>
+        </div>
+
+        {/* Chat bubbles */}
+        {bubbles.length > 0 ? (
+          bubbles.map((b, idx) => (
+            <div key={idx} style={{ display: 'flex', alignItems: 'flex-end', gap: 6, flexDirection: b.role === 'tara' ? 'row-reverse' : 'row' }}>
+              <div style={{ width: 28, height: 28, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, background: b.role === 'tara' ? '#B87333' : '#1E2A3B', color: 'white' }}>
+                {b.role === 'tara' ? 'T' : getInitials(lead.name)}
+              </div>
+              <div className={b.role === 'tara' ? s.taraBubble : s.callerBubble}>
+                {b.text}
+              </div>
+            </div>
+          ))
+        ) : (
+          <div style={{ fontSize: 13, color: 'var(--soft)', textAlign: 'center', padding: '20px 0' }}>No transcript available yet.</div>
+        )}
+
+        {/* Texts section */}
+        <div className={s.convSection}>💬 TEXTS SENT BY TARA</div>
+        <div className={s.smsBubble}>{smsBubble}</div>
+        <div style={{ fontSize: 11, color: 'var(--soft)', textAlign: 'right', marginTop: 2, paddingRight: 4 }}>Sent ✓</div>
+
+        {/* Notes to Tara */}
+        <div className={s.convSection}>📝 NOTES TO TARA</div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', marginTop: 4, marginBottom: 24 }}>
+          <textarea
+            className={s.noteInput}
+            rows={2}
+            placeholder="Message Tara..."
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+          />
+          <button
+            className={s.noteSend}
+            onClick={() => {
+              onToast('Note sent to Tara ✓');
+              setNoteText('');
+            }}
+          >
+            Send
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── Lead Detail Sheet ────────────────────────────────────────────────────────
 
 function LeadDetailSheet({
@@ -338,6 +489,7 @@ function LeadDetailSheet({
   const [showTranscript, setShowTranscript] = useState(false);
   const [showBilling, setShowBilling] = useState(false);
   const [showDisclosure, setShowDisclosure] = useState(false);
+  const [showConversation, setShowConversation] = useState(false);
 
   // Check recording consent disclosure
   useEffect(() => {
@@ -398,6 +550,11 @@ function LeadDetailSheet({
         </div>
 
         <div className={s.sheetBody}>
+          {showConversation && (
+            <div style={{ position: 'fixed', inset: 0, zIndex: 110, background: 'var(--card)', display: 'flex', flexDirection: 'column' }}>
+              <ConversationView lead={lead} onBack={() => setShowConversation(false)} onToast={onToast} />
+            </div>
+          )}
           {/* Recording consent disclosure */}
           {showDisclosure && (
             <div className={s.disclosureBanner}>
@@ -482,6 +639,14 @@ function LeadDetailSheet({
               </div>
             )}
           </div>
+
+          {/* Conversation button */}
+          <button
+            onClick={() => setShowConversation(true)}
+            style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'transparent', border: '1px solid #B87333', borderRadius: 8, color: '#B87333', fontSize: 13, fontWeight: 600, padding: '8px 14px', cursor: 'pointer', marginBottom: 10, width: '100%', justifyContent: 'center' }}
+          >
+            💬 View Conversation
+          </button>
 
           {/* Transcript fold */}
           <div className={s.fold}>

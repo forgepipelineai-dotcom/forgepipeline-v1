@@ -1,0 +1,1145 @@
+'use client';
+
+// ForgePipeline AI — /tara demo page
+// Interactive portal demo with fixture data only. Zero backend calls.
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+
+// ─── Design tokens (matches portal.module.css V3.1) ──────────────────────────
+const C = {
+  bg: '#080E19',
+  card: '#121D2E',
+  line: '#27374D',
+  soft: '#9CAFC5',
+  orange: '#F97316',
+  mint: '#34D399',
+  white: '#F8FAFC',
+  danger: '#EF4444',
+  warn: '#FBBF24',
+};
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+type LeadStatus = 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'CLOSED_WON' | 'CLOSED_LOST';
+type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+type TabRoot = 'home' | 'leads' | 'calendar' | 'profile';
+type CalMode = 'Week' | 'Month';
+
+interface DemoLead {
+  id: string;
+  name: string;
+  phone: string;
+  jobType: string;
+  jobDescription: string;
+  status: LeadStatus;
+  priority: Priority;
+  estimatedValue: number;
+  createdAt: string;
+  transcript: string;
+}
+
+interface DemoCalEvent {
+  id: string;
+  title: string;
+  date: Date;
+  time: string;
+  duration: number;
+  type: 'job' | 'estimate';
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function fmtMoney(n: number): string {
+  if (n >= 1000) return `$${(n / 1000).toFixed(1)}k`;
+  return `$${Math.round(n).toLocaleString()}`;
+}
+
+function relativeTime(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
+function priorityLabel(p: Priority): string {
+  return { URGENT: 'Emergency', HIGH: 'High', MEDIUM: 'Normal', LOW: 'Normal' }[p];
+}
+
+function statusLabel(s: LeadStatus): string {
+  return { NEW: 'New', CONTACTED: 'Contacted', QUALIFIED: 'Qualified', PROPOSAL: 'Quoted', CLOSED_WON: 'Won', CLOSED_LOST: 'Lost' }[s];
+}
+
+function padZero(n: number) { return n.toString().padStart(2, '0'); }
+
+function fmtDate(d: Date): string {
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+function isSameDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function isToday(d: Date): boolean { return isSameDay(d, new Date()); }
+
+function getDaysInMonth(year: number, month: number): number {
+  return new Date(year, month + 1, 0).getDate();
+}
+
+function getMonthGrid(year: number, month: number): (Date | null)[] {
+  const firstDay = new Date(year, month, 1).getDay();
+  const daysInMo = getDaysInMonth(year, month);
+  const grid: (Date | null)[] = [];
+  for (let i = 0; i < firstDay; i++) grid.push(null);
+  for (let d = 1; d <= daysInMo; d++) grid.push(new Date(year, month, d));
+  while (grid.length % 7 !== 0) grid.push(null);
+  return grid;
+}
+
+function getWeekDays(ref: Date): Date[] {
+  const start = new Date(ref);
+  start.setDate(ref.getDate() - ref.getDay());
+  return Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
+}
+
+// ─── Icons ────────────────────────────────────────────────────────────────────
+const HomeIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" strokeLinecap="round" strokeLinejoin="round"/><polyline points="9 22 9 12 15 12 15 22" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const LeadsIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="9" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const CalIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="3" y="4" width="18" height="18" rx="2" ry="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="16" y1="2" x2="16" y2="6" strokeLinecap="round" strokeLinejoin="round"/><line x1="8" y1="2" x2="8" y2="6" strokeLinecap="round" strokeLinejoin="round"/><line x1="3" y1="10" x2="21" y2="10" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const ProfileIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2" strokeLinecap="round" strokeLinejoin="round"/><circle cx="12" cy="7" r="4" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const BellIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9" strokeLinecap="round" strokeLinejoin="round"/><path d="M13.73 21a2 2 0 01-3.46 0" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const PhoneIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.8a19.79 19.79 0 01-3.07-8.67A2 2 0 012 .84h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 8.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const MicIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z" strokeLinecap="round"/><path d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const ChevronDown = ({ open }: { open: boolean }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><polyline points="6 9 12 15 18 9" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const ChevronLeft = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const ChevronRight = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" strokeLinecap="round" strokeLinejoin="round"/></svg>;
+const SearchIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.soft, pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round"/></svg>;
+const PlayIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>;
+const PauseIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>;
+
+// ─── Badge styles ─────────────────────────────────────────────────────────────
+function priorityBadgeStyle(p: Priority): React.CSSProperties {
+  if (p === 'URGENT') return { background: 'rgba(249,115,22,0.2)', color: C.orange, border: '1px solid rgba(249,115,22,0.4)', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase' as const, letterSpacing: '0.04em', display: 'inline-block' };
+  if (p === 'HIGH') return { background: 'rgba(251,191,36,0.15)', color: C.warn, border: '1px solid rgba(251,191,36,0.3)', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase' as const, letterSpacing: '0.04em', display: 'inline-block' };
+  return { background: 'rgba(156,175,197,0.15)', color: C.soft, border: '1px solid rgba(156,175,197,0.3)', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, textTransform: 'uppercase' as const, letterSpacing: '0.04em', display: 'inline-block' };
+}
+
+function statusBadgeStyle(st: LeadStatus): React.CSSProperties {
+  if (st === 'CLOSED_WON') return { background: 'rgba(52,211,153,0.2)', color: C.mint, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
+  if (st === 'CLOSED_LOST') return { background: 'rgba(239,68,68,0.15)', color: C.danger, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
+  if (st === 'NEW') return { background: 'rgba(249,115,22,0.15)', color: C.orange, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
+  return { background: 'rgba(52,211,153,0.15)', color: C.mint, border: '1px solid rgba(52,211,153,0.3)', fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, display: 'inline-block' };
+}
+
+// ─── Toast ────────────────────────────────────────────────────────────────────
+function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+  useEffect(() => { const t = setTimeout(onDone, 2800); return () => clearTimeout(t); }, [onDone]);
+  return (
+    <div style={{ position: 'fixed', bottom: 80, left: '50%', transform: 'translateX(-50%)', zIndex: 300, pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+      <div style={{ background: C.card, border: `1px solid ${C.line}`, color: C.white, fontSize: 13, padding: '10px 20px', borderRadius: 24, boxShadow: '0 8px 24px rgba(0,0,0,0.5)' }}>
+        {message}
+      </div>
+    </div>
+  );
+}
+
+// ─── Waveform Player ──────────────────────────────────────────────────────────
+function WaveformPlayer() {
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0); // 0–90 seconds
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const DURATION = 90;
+
+  useEffect(() => {
+    if (playing) {
+      intervalRef.current = setInterval(() => {
+        setProgress(p => {
+          if (p >= DURATION) { setPlaying(false); return 0; }
+          return p + 0.5;
+        });
+      }, 500);
+    } else {
+      if (intervalRef.current) clearInterval(intervalRef.current);
+    }
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  }, [playing]);
+
+  const pct = (progress / DURATION) * 100;
+  const bars = Array.from({ length: 40 }, (_, i) => i);
+
+  return (
+    <div style={{ background: C.bg, border: `1px solid ${C.line}`, borderRadius: 10, padding: 12, marginBottom: 16 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button
+          onClick={() => setPlaying(p => !p)}
+          style={{ background: C.orange, border: 'none', color: 'white', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
+        >
+          {playing ? <PauseIcon /> : <PlayIcon />}
+        </button>
+        {/* Waveform bars */}
+        <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2, height: 32, overflow: 'hidden' }}>
+          {bars.map(i => {
+            const pctBar = (i / bars.length) * 100;
+            const played = pctBar <= pct;
+            const heights = [12, 20, 8, 28, 16, 24, 10, 20, 32, 14, 22, 8, 18, 28, 12, 20, 24, 10, 16, 30, 12, 20, 8, 28, 16, 22, 10, 18, 26, 14, 20, 8, 24, 16, 20, 12, 28, 10, 22, 18];
+            const h = heights[i % heights.length];
+            return (
+              <div
+                key={i}
+                style={{
+                  flex: 1,
+                  height: playing && played ? h * (0.7 + Math.sin(Date.now() / 200 + i) * 0.3) : h,
+                  background: played ? C.orange : C.line,
+                  borderRadius: 2,
+                  transition: playing ? 'height 0.3s ease' : 'none',
+                  animation: playing && played ? `waveAnim${i % 5} ${0.3 + (i % 7) * 0.05}s ease-in-out infinite alternate` : 'none',
+                }}
+              />
+            );
+          })}
+        </div>
+        <span style={{ fontSize: 11, color: C.soft, flexShrink: 0 }}>
+          {padZero(Math.floor(progress / 60))}:{padZero(Math.floor(progress % 60))} / 1:30
+        </span>
+      </div>
+      <div style={{ marginTop: 8, height: 3, background: C.line, borderRadius: 2, overflow: 'hidden' }}>
+        <div style={{ height: '100%', width: `${pct}%`, background: C.orange, borderRadius: 2, transition: 'width 0.5s linear' }} />
+      </div>
+    </div>
+  );
+}
+
+// ─── Tell Tara Panel ──────────────────────────────────────────────────────────
+function TellTaraPanel({ onClose, onToast }: { onClose: () => void; onToast: (m: string) => void }) {
+  const messages = [
+    'Following up on your plumbing emergency quote',
+    'Sending estimate now',
+    'Scheduling your appointment',
+  ];
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(8,14,25,0.75)', zIndex: 200, backdropFilter: 'blur(4px)' }} onClick={onClose}>
+      <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, background: C.card, borderRadius: '20px 20px 0 0', padding: '20px 16px 40px', zIndex: 201 }} onClick={e => e.stopPropagation()}>
+        <div style={{ width: 36, height: 4, background: C.line, borderRadius: 2, margin: '0 auto 16px' }} />
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: C.white, marginBottom: 6 }}>Tell Tara to say…</div>
+        <div style={{ fontSize: 12, color: C.soft, marginBottom: 16 }}>⚡ Sample data — tap a message to send</div>
+        {messages.map((msg, i) => (
+          <button key={i}
+            onClick={() => { onToast('Demo — this works in your real portal.'); onClose(); }}
+            style={{ display: 'block', width: '100%', textAlign: 'left', background: 'rgba(249,115,22,0.08)', border: `1px solid rgba(249,115,22,0.2)`, borderRadius: 10, color: C.white, fontSize: 14, padding: '12px 14px', marginBottom: 8, cursor: 'pointer', fontFamily: 'Inter, sans-serif' }}
+          >
+            {msg}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ─── Conversation View (Demo) ───────────────────────────────────────────────
+function parseDemoTranscript(text: string): Array<{ role: 'caller' | 'tara'; text: string }> {
+  return text.split('\n')
+    .filter(l => l.includes(':'))
+    .map(l => {
+      const ci = l.indexOf(':');
+      const role = l.slice(0, ci).trim().toLowerCase();
+      const content = l.slice(ci + 1).trim();
+      return { role: role.includes('tara') ? 'tara' as const : 'caller' as const, text: content };
+    })
+    .filter(b => b.text.length > 0);
+}
+
+function DemoConversationView({
+  lead, onBack, onToast,
+}: {
+  lead: DemoLead; onBack: () => void; onToast: (m: string) => void;
+}) {
+  const [noteText, setNoteText] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const totalSecs = 52;
+
+  useEffect(() => {
+    if (!playing) return;
+    const iv = setInterval(() => {
+      setProgress(p => {
+        if (p >= totalSecs) { setPlaying(false); return 0; }
+        return p + 1;
+      });
+    }, 1000);
+    return () => clearInterval(iv);
+  }, [playing]);
+
+  const pct = (progress / totalSecs) * 100;
+  const bubbles = lead.transcript ? parseDemoTranscript(lead.transcript) : [];
+  const initials = (lead.name || 'C').split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase();
+  const orgInitials = 'GP'; // Green Plumbing
+  const bars = Array.from({ length: 40 }, (_, i) => i);
+  const barHeights = [12,20,8,28,16,24,10,20,32,14,22,8,18,28,12,20,24,10,16,30,12,20,8,28,16,22,10,18,26,14,20,8,24,16,20,12,28,10,22,18];
+
+  // SMS that Tara sent
+  const smsText = `Hi ${lead.name?.split(' ')[0] || 'there'} — this is Tara from Green Plumbing. I saw you called about ${lead.jobDescription?.toLowerCase() || 'your service request'}. We're on it! When's a good time for a callback?`;
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 1010, background: C.bg, display: 'flex', flexDirection: 'column', overflowY: 'hidden' }}>
+      {/* Header */}
+      <div style={{ background: C.card, borderBottom: `1px solid ${C.line}`, padding: '14px 16px', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0, paddingTop: 'max(14px, env(safe-area-inset-top))' }}>
+        <button onClick={onBack} style={{ background: 'none', border: 'none', color: C.soft, cursor: 'pointer', fontSize: 20, padding: '0 4px', display: 'flex', alignItems: 'center' }}>←</button>
+        <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#B87333', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, color: 'white', flexShrink: 0 }}>{initials}</div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 16, color: C.white, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lead.name}</div>
+          <div style={{ fontSize: 11, color: C.soft }}>{lead.jobType}</div>
+        </div>
+        <span style={{ fontSize: 10, background: 'rgba(249,115,22,0.15)', color: '#F97316', padding: '3px 8px', borderRadius: 20, fontWeight: 600, flexShrink: 0 }}>⚡ Demo</span>
+      </div>
+
+      {/* Scrollable body */}
+      <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch' as unknown as undefined, paddingBottom: 100 }}>
+        {/* Call section */}
+        <div style={{ padding: '12px 16px 4px', fontSize: 10, color: C.soft, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>📞 CALL · {new Date(lead.createdAt).toLocaleDateString('en-US',{month:'short',day:'numeric'})} · 0:52</div>
+        {/* Waveform player */}
+        <div style={{ margin: '0 16px 4px', background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, padding: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button onClick={() => setPlaying(p => !p)} style={{ background: '#B87333', border: 'none', color: 'white', width: 32, height: 32, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, fontSize: 14 }}>
+              {playing ? '⏸' : '▶'}
+            </button>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 2, height: 28, overflow: 'hidden' }}>
+              {bars.map(i => (
+                <div key={i} style={{ flex: 1, height: pct > (i/bars.length)*100 ? barHeights[i%barHeights.length] : barHeights[i%barHeights.length] * 0.5, background: pct > (i/bars.length)*100 ? '#B87333' : C.line, borderRadius: 2, transition: 'height 0.3s' }} />
+              ))}
+            </div>
+            <span style={{ fontSize: 11, color: C.soft, flexShrink: 0 }}>0:{String(Math.floor(progress)).padStart(2,'0')} / 0:52</span>
+          </div>
+          <div style={{ marginTop: 6, height: 3, background: C.line, borderRadius: 2 }}>
+            <div style={{ height: '100%', width: `${pct}%`, background: '#B87333', borderRadius: 2, transition: 'width 1s linear' }} />
+          </div>
+        </div>
+
+        {/* Chat bubbles */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 16px' }}>
+          {bubbles.map((b, i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'flex-end', gap: 6, flexDirection: b.role === 'tara' ? 'row-reverse' : 'row' }}>
+              {/* Avatar */}
+              <div style={{ width: 26, height: 26, borderRadius: '50%', flexShrink: 0, background: b.role === 'tara' ? '#B87333' : '#1E2A3B', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 9, fontWeight: 700, color: 'white' }}>
+                {b.role === 'tara' ? '🤖' : initials[0]}
+              </div>
+              {/* Bubble */}
+              <div style={{ maxWidth: '75%', padding: '10px 13px', fontSize: 13, lineHeight: 1.5, color: b.role === 'tara' ? 'white' : C.white, background: b.role === 'tara' ? '#B87333' : '#1E2A3B', borderRadius: b.role === 'tara' ? '16px 16px 4px 16px' : '16px 16px 16px 4px' }}>
+                {b.text}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Texts section */}
+        <div style={{ padding: '4px 16px 4px', fontSize: 10, color: C.soft, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const }}>💬 TEXTS SENT BY TARA</div>
+        <div style={{ margin: '8px 16px 16px', display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ maxWidth: '82%', padding: '10px 13px', fontSize: 13, lineHeight: 1.5, color: 'white', background: '#10B981', borderRadius: '16px 16px 4px 16px' }}>
+            {smsText}
+            <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)', marginTop: 4, textAlign: 'right' as const }}>✓ Delivered</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Notes to Tara — sticky bottom */}
+      <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, background: C.card, borderTop: `1px solid ${C.line}`, padding: '12px 16px', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
+        <div style={{ fontSize: 10, color: C.soft, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const, marginBottom: 8 }}>📝 NOTES TO TARA</div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#1E2A3B', border: '1px solid #B87333', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, color: '#B87333', flexShrink: 0 }}>{orgInitials}</div>
+          <input
+            value={noteText}
+            onChange={e => setNoteText(e.target.value)}
+            placeholder="Message Tara…"
+            style={{ flex: 1, background: C.bg, border: `1px solid ${C.line}`, borderRadius: 10, color: C.white, padding: '10px 12px', fontSize: 13, outline: 'none' }}
+          />
+          <button
+            onClick={() => { setNoteText(''); onToast('Demo — this works in your real portal.'); }}
+            style={{ background: '#B87333', border: 'none', borderRadius: 10, color: 'white', padding: '10px 16px', fontWeight: 600, cursor: 'pointer', fontSize: 13, flexShrink: 0 }}
+          >Send</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Lead Detail Sheet ────────────────────────────────────────────────────────
+function LeadDetailSheet({
+  lead,
+  leads,
+  setLeads,
+  onClose,
+  onToast,
+}: {
+  lead: DemoLead;
+  leads: DemoLead[];
+  setLeads: React.Dispatch<React.SetStateAction<DemoLead[]>>;
+  onClose: () => void;
+  onToast: (msg: string) => void;
+}) {
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
+  const [showTellTara, setShowTellTara] = useState(false);
+  const [showConversation, setShowConversation] = useState(false);
+
+  const stepperSteps: { key: LeadStatus; label: string }[] = [
+    { key: 'NEW', label: 'New' },
+    { key: 'CONTACTED', label: 'Contacted' },
+    { key: 'PROPOSAL', label: 'Quoted' },
+    { key: 'CLOSED_WON', label: 'Won' },
+    { key: 'CLOSED_LOST', label: 'Lost' },
+  ];
+
+  const currentStepIdx = stepperSteps.findIndex(s => s.key === lead.status);
+
+  function handleStatusChange(newStatus: LeadStatus) {
+    setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, status: newStatus } : l));
+    onToast('Demo — this works in your real portal.');
+  }
+
+  if (showConversation) {
+    return <DemoConversationView lead={lead} onBack={() => setShowConversation(false)} onToast={onToast} />;
+  }
+
+  return (
+    <>
+      <div style={{ position: 'fixed', inset: 0, background: 'rgba(8,14,25,0.75)', zIndex: 100, backdropFilter: 'blur(4px)' }} onClick={onClose} />
+      <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 101, background: C.card, borderRadius: '20px 20px 0 0', maxHeight: '92dvh', display: 'flex', flexDirection: 'column', animation: 'slideUp 0.3s cubic-bezier(0.16,1,0.3,1)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px 8px', flexShrink: 0, position: 'relative' }}>
+          <div style={{ width: 36, height: 4, background: C.line, borderRadius: 2, margin: '0 auto' }} />
+          <button onClick={onClose} style={{ position: 'absolute', right: 12, top: 10, background: C.line, border: 'none', color: C.soft, width: 30, height: 30, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 16 }}>✕</button>
+        </div>
+
+        <div style={{ overflowY: 'auto', flex: 1, padding: '0 16px 32px', WebkitOverflowScrolling: 'touch' as unknown as undefined }}>
+          {/* Demo disclosure */}
+          <div style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.25)', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: C.soft, marginBottom: 14 }}>
+            ⚡ Sample data — interactions here show demo toasts
+          </div>
+
+          {/* Lead name + meta */}
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: C.white, marginBottom: 4 }}>{lead.name}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' as const, marginBottom: 10 }}>
+            <span style={priorityBadgeStyle(lead.priority)}>{priorityLabel(lead.priority)}</span>
+            <span style={statusBadgeStyle(lead.status)}>{statusLabel(lead.status)}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 14, color: C.soft, marginBottom: 4 }}>
+            <PhoneIcon /><span>{lead.phone}</span>
+          </div>
+          <div style={{ fontSize: 14, color: C.soft, marginBottom: 16, lineHeight: 1.5 }}>{lead.jobDescription}</div>
+
+          {/* Action buttons */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 20 }}>
+            <button onClick={() => onToast('Demo — this works in your real portal.')}
+              style={{ background: C.orange, color: 'white', border: 'none', borderRadius: 10, fontSize: 13, fontWeight: 600, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              <span style={{ fontSize: 16 }}>📞</span>Call
+            </button>
+            <button onClick={() => onToast('Demo — this works in your real portal.')}
+              style={{ background: C.line, color: C.white, border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 13, fontWeight: 500, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              <span style={{ fontSize: 16 }}>💬</span>Text
+            </button>
+            <button onClick={() => setShowTellTara(true)}
+              style={{ background: 'rgba(52,211,153,0.15)', color: C.mint, border: '1px solid rgba(52,211,153,0.3)', borderRadius: 10, fontSize: 13, fontWeight: 500, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+              <span style={{ fontSize: 16 }}>🤖</span>Tell Tara
+            </button>
+          </div>
+
+          {/* Tara's summary */}
+          <div style={{ background: 'rgba(249,115,22,0.08)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: 12, marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: C.orange, marginBottom: 6 }}>🤖 Tara&apos;s Summary</div>
+            <div style={{ fontSize: 13, color: C.soft, lineHeight: 1.6 }}>{lead.jobDescription}</div>
+          </div>
+
+          {/* Recording */}
+          <WaveformPlayer />
+
+          {/* View Conversation button */}
+          <button
+            onClick={() => setShowConversation(true)}
+            style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', background: 'rgba(184,115,51,0.1)', border: '1px solid rgba(184,115,51,0.3)', borderRadius: 10, color: '#B87333', padding: '11px 14px', fontSize: 13, fontWeight: 600, cursor: 'pointer', marginBottom: 12 }}
+          >
+            💬 View Conversation
+            <span style={{ marginLeft: 'auto', fontSize: 11, color: '#9CAFC5' }}>transcript · texts · notes →</span>
+          </button>
+
+          {/* Transcript fold */}
+          <div style={{ marginBottom: 10 }}>
+            <div onClick={() => setShowTranscript(v => !v)}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', padding: '10px 0', borderBottom: `1px solid ${C.line}`, userSelect: 'none' as const }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: C.soft, display: 'flex', alignItems: 'center', gap: 8 }}>📝 Transcript</div>
+              <ChevronDown open={showTranscript} />
+            </div>
+            {showTranscript && (
+              <div style={{ padding: '12px 0 4px' }}>
+                <div style={{ fontSize: 12, color: C.soft, lineHeight: 1.7, whiteSpace: 'pre-wrap' as const, background: C.bg, borderRadius: 8, padding: 12, fontFamily: 'monospace' }}>
+                  {lead.transcript}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div style={{ height: 1, background: C.line, margin: '16px 0' }} />
+
+          {/* Status stepper */}
+          <div style={{ fontSize: 11, color: C.soft, marginBottom: 8, textTransform: 'uppercase' as const, letterSpacing: '0.07em' }}>Job Status</div>
+          <div style={{ display: 'flex', alignItems: 'center', overflowX: 'auto', scrollbarWidth: 'none' as const, marginBottom: 16 }}>
+            {stepperSteps.map((step, idx) => {
+              const isDone = currentStepIdx > idx || (currentStepIdx === idx && step.key === 'CLOSED_WON');
+              const isCurrent = currentStepIdx === idx;
+              const isLast = idx === stepperSteps.length - 1;
+              return (
+                <React.Fragment key={step.key}>
+                  <div
+                    onClick={() => handleStatusChange(step.key)}
+                    style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+                    <div style={{
+                      width: 10, height: 10, borderRadius: '50%',
+                      background: isDone ? C.mint : isCurrent ? C.orange : C.line,
+                      border: `2px solid ${isDone ? C.mint : isCurrent ? C.orange : C.line}`,
+                      boxShadow: isCurrent ? `0 0 0 3px rgba(249,115,22,0.25)` : 'none',
+                      transition: 'all 0.2s',
+                    }} />
+                    <div style={{ fontSize: 9, color: isDone ? C.mint : isCurrent ? C.orange : C.soft, fontWeight: isCurrent ? 600 : 400, whiteSpace: 'nowrap' }}>{step.label}</div>
+                  </div>
+                  {!isLast && <div style={{ flex: 1, minWidth: 16, height: 2, background: isDone ? C.mint : C.line, marginBottom: 14 }} />}
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          <div style={{ height: 1, background: C.line, margin: '16px 0' }} />
+
+          {/* Action history */}
+          <div>
+            <div onClick={() => setShowHistory(v => !v)}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', padding: '10px 0', borderBottom: `1px solid ${C.line}`, userSelect: 'none' as const }}>
+              <div style={{ fontSize: 13, fontWeight: 600, color: C.soft }}>📋 Action History</div>
+              <ChevronDown open={showHistory} />
+            </div>
+            {showHistory && (
+              <div style={{ padding: '12px 0 4px' }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 10 }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: C.line, marginTop: 5, flexShrink: 0 }} />
+                  <div style={{ fontSize: 13, color: C.soft, flex: 1 }}>Tara answered call and captured lead</div>
+                  <div style={{ fontSize: 11, color: C.line }}>1h ago</div>
+                </div>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: C.mint, marginTop: 5, flexShrink: 0 }} />
+                  <div style={{ fontSize: 13, color: C.soft, flex: 1 }}>Lead created · ⚡ Sample data</div>
+                  <div style={{ fontSize: 11, color: C.line }}>{relativeTime(lead.createdAt)}</div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {showTellTara && <TellTaraPanel onClose={() => setShowTellTara(false)} onToast={onToast} />}
+    </>
+  );
+}
+
+// ─── Lead Card ────────────────────────────────────────────────────────────────
+function LeadCard({ lead, onClick }: { lead: DemoLead; onClick: () => void }) {
+  return (
+    <div onClick={onClick}
+      style={{
+        background: C.card,
+        border: `1px solid ${C.line}`,
+        borderLeft: lead.priority === 'URGENT' ? `3px solid ${C.orange}` : lead.priority === 'HIGH' ? `3px solid ${C.warn}` : `1px solid ${C.line}`,
+        borderRadius: 12,
+        padding: 14,
+        marginBottom: 10,
+        cursor: 'pointer',
+      }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+        <div>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: C.white }}>{lead.name}</div>
+          <div style={{ fontSize: 13, color: C.soft, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>{lead.jobDescription}</div>
+        </div>
+        <div style={{ fontSize: 11, color: C.soft, flexShrink: 0 }}>{relativeTime(lead.createdAt)}</div>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+        <span style={priorityBadgeStyle(lead.priority)}>{priorityLabel(lead.priority)}</span>
+        <span style={statusBadgeStyle(lead.status)}>{statusLabel(lead.status)}</span>
+        <span style={{ fontSize: 11, color: C.mint, marginLeft: 'auto' }}>{fmtMoney(lead.estimatedValue)}</span>
+      </div>
+    </div>
+  );
+}
+
+// ─── Home Tab ─────────────────────────────────────────────────────────────────
+function HomeTab({ leads, org, onLeadClick, calEvents = [] }: { leads: DemoLead[]; org: typeof DEMO_ORG_STATIC; onLeadClick: (l: DemoLead) => void; calEvents?: DemoCalEvent[] }) {
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const today = new Date();
+  const weekDays = Array.from({ length: 7 }, (_, i) => { const d = new Date(today); d.setDate(today.getDate() - 3 + i); return d; });
+
+  const openLeads = leads.filter(l => l.status !== 'CLOSED_WON' && l.status !== 'CLOSED_LOST').sort((a, b) => {
+    const order: Record<Priority, number> = { URGENT: 0, HIGH: 1, MEDIUM: 2, LOW: 3 };
+    return order[a.priority] - order[b.priority];
+  });
+
+  const hasEmergency = openLeads.some(l => l.priority === 'URGENT' && l.status === 'NEW');
+  const pct = (org.minutesUsed / org.minutesCap) * 100;
+
+  return (
+    <>
+      {hasEmergency && (
+        <div onClick={() => onLeadClick(openLeads.find(l => l.priority === 'URGENT' && l.status === 'NEW')!)}
+          style={{ background: C.orange, color: 'white', fontWeight: 700, fontSize: 13, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 10, marginBottom: 12, cursor: 'pointer' }}>
+          🚨 Emergency lead needs you now — tap to view
+        </div>
+      )}
+
+      {/* Revenue card */}
+      <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 18, marginBottom: 16 }}>
+        <div style={{ fontSize: 12, color: C.soft, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Recovered this month</div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 32, color: C.white, lineHeight: 1.1 }}>{fmtMoney(org.monthlyRecovered)}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: C.mint }}>▲ 12% vs last month</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: C.soft }}>📞 {org.callsAnswered} calls answered</div>
+        </div>
+      </div>
+
+      {/* 7-day strip */}
+      <div style={{ display: 'flex', gap: 4, marginBottom: 20, overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {weekDays.map((d, i) => {
+          const isTodayFlag = isSameDay(d, today);
+          const isSel = isSameDay(d, selectedDate);
+          return (
+            <div key={i} onClick={() => setSelectedDate(d)}
+              style={{
+                flex: 1, minWidth: 40, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '8px 4px', borderRadius: 10, cursor: 'pointer',
+                background: isSel ? C.orange : C.card,
+                border: `1px solid ${isTodayFlag && !isSel ? C.orange : 'transparent'}`,
+              }}>
+              <div style={{ fontSize: 10, color: isSel ? 'white' : isTodayFlag ? C.orange : C.soft, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                {d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2)}
+              </div>
+              <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: isSel ? 'white' : isTodayFlag ? C.orange : C.white }}>
+                {d.getDate()}
+              </div>
+              {(isTodayFlag || calEvents.some(e => isSameDay(e.date, d))) && (
+                <div style={{ width: 5, height: 5, background: isSel ? 'white' : C.mint, borderRadius: '50%' }} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Needs You */}
+      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: C.white, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        Needs You
+        <span style={{ fontSize: 12, fontWeight: 400, fontFamily: 'Inter, sans-serif', color: C.soft, background: C.line, padding: '2px 8px', borderRadius: 20 }}>{openLeads.length}</span>
+      </div>
+
+      {openLeads.map(lead => <LeadCard key={lead.id} lead={lead} onClick={() => onLeadClick(lead)} />)}
+    </>
+  );
+}
+
+// ─── Leads Tab ────────────────────────────────────────────────────────────────
+function LeadsTab({ leads, onLeadClick }: { leads: DemoLead[]; onLeadClick: (l: DemoLead) => void }) {
+  const [filter, setFilter] = useState('All');
+  const [query, setQuery] = useState('');
+  const filters = ['All', 'Emergency', 'High', 'Normal', 'New', 'Contacted', 'Quoted', 'Won', 'Lost'];
+
+  const filtered = leads.filter(l => {
+    if (filter === 'Emergency') return l.priority === 'URGENT';
+    if (filter === 'High') return l.priority === 'HIGH';
+    if (filter === 'Normal') return l.priority === 'MEDIUM' || l.priority === 'LOW';
+    if (filter === 'New') return l.status === 'NEW';
+    if (filter === 'Contacted') return l.status === 'CONTACTED';
+    if (filter === 'Quoted') return l.status === 'PROPOSAL';
+    if (filter === 'Won') return l.status === 'CLOSED_WON';
+    if (filter === 'Lost') return l.status === 'CLOSED_LOST';
+    return true;
+  }).filter(l => !query || l.name.toLowerCase().includes(query.toLowerCase()) || l.phone.includes(query) || l.jobDescription.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <>
+      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: C.white, marginBottom: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        All Leads
+        <span style={{ fontSize: 12, fontWeight: 400, fontFamily: 'Inter, sans-serif', color: C.soft, background: C.line, padding: '2px 8px', borderRadius: 20 }}>{filtered.length}</span>
+      </div>
+      <div style={{ position: 'relative', marginBottom: 14 }}>
+        <SearchIcon />
+        <input
+          value={query} onChange={e => setQuery(e.target.value)}
+          placeholder="Search name, phone, job…"
+          style={{ width: '100%', background: C.card, border: `1px solid ${C.line}`, color: C.white, fontFamily: 'Inter, sans-serif', fontSize: 14, padding: '10px 12px 10px 38px', borderRadius: 10, outline: 'none', boxSizing: 'border-box' }}
+        />
+      </div>
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', scrollbarWidth: 'none', marginBottom: 14, paddingBottom: 2 }}>
+        {filters.map(f => (
+          <div key={f} onClick={() => setFilter(f)}
+            style={{ flexShrink: 0, background: filter === f ? C.orange : C.card, border: `1px solid ${filter === f ? C.orange : C.line}`, color: filter === f ? 'white' : C.soft, fontSize: 12, fontWeight: 500, padding: '6px 14px', borderRadius: 20, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+            {f}
+          </div>
+        ))}
+      </div>
+      {filtered.map(lead => <LeadCard key={lead.id} lead={lead} onClick={() => onLeadClick(lead)} />)}
+    </>
+  );
+}
+
+// ─── Calendar Tab ─────────────────────────────────────────────────────────────
+function CalendarTab({ calEvents, onEventClick }: { calEvents: DemoCalEvent[]; onEventClick: (e: DemoCalEvent) => void }) {
+  const [calMode, setCalMode] = useState<CalMode>('Month');
+  const [viewDate, setViewDate] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(new Date());
+  const dayLabels = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+  function navPrev() {
+    const d = new Date(viewDate);
+    if (calMode === 'Week') d.setDate(d.getDate() - 7);
+    else d.setMonth(d.getMonth() - 1);
+    setViewDate(d);
+  }
+  function navNext() {
+    const d = new Date(viewDate);
+    if (calMode === 'Week') d.setDate(d.getDate() + 7);
+    else d.setMonth(d.getMonth() + 1);
+    setViewDate(d);
+  }
+
+  function navLabel(): string {
+    if (calMode === 'Week') {
+      const ws = getWeekDays(viewDate);
+      return `${ws[0].toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${ws[6].toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    }
+    return viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+
+  function hasEvent(d: Date): boolean {
+    return calEvents.some(e => isSameDay(e.date, d));
+  }
+
+  const monthGrid = calMode === 'Month' ? getMonthGrid(viewDate.getFullYear(), viewDate.getMonth()) : [];
+  const weekGrid = calMode === 'Week' ? getWeekDays(viewDate) : [];
+  const selectedEvents = calEvents.filter(e => isSameDay(e.date, selectedDate));
+
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 20, color: C.white }}>Calendar</div>
+        <div style={{ display: 'flex', background: C.card, border: `1px solid ${C.line}`, borderRadius: 8, overflow: 'hidden' }}>
+          {(['Week', 'Month'] as CalMode[]).map(m => (
+            <button key={m} onClick={() => setCalMode(m)}
+              style={{ background: calMode === m ? C.orange : 'none', border: 'none', color: calMode === m ? 'white' : C.soft, fontSize: 12, fontFamily: 'Inter, sans-serif', fontWeight: 500, padding: '6px 12px', cursor: 'pointer' }}>
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+        <button onClick={navPrev} style={{ background: C.card, border: `1px solid ${C.line}`, color: C.soft, width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}><ChevronLeft /></button>
+        <div style={{ fontWeight: 600, fontSize: 14, color: C.white, flex: 1, textAlign: 'center' }}>{navLabel()}</div>
+        <button onClick={navNext} style={{ background: C.card, border: `1px solid ${C.line}`, color: C.soft, width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}><ChevronRight /></button>
+      </div>
+
+      {/* Grid */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginBottom: 16 }}>
+        {dayLabels.map(d => <div key={d} style={{ textAlign: 'center', fontSize: 10, color: C.soft, textTransform: 'uppercase', letterSpacing: '0.05em', paddingBottom: 6 }}>{d}</div>)}
+        {calMode === 'Week' ? weekGrid.map((d, i) => {
+          const isSel = isSameDay(d, selectedDate);
+          const isTod = isToday(d);
+          return (
+            <div key={i} onClick={() => setSelectedDate(d)}
+              style={{ aspectRatio: '1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 8, cursor: 'pointer', border: `1px solid ${isTod && !isSel ? C.orange : 'transparent'}`, background: isSel ? C.orange : 'transparent', fontSize: 13, color: isSel ? 'white' : isTod ? C.orange : C.white, fontWeight: isTod ? 700 : 400 }}>
+              {d.getDate()}
+              {hasEvent(d) && <div style={{ width: 4, height: 4, background: isSel ? 'white' : C.mint, borderRadius: '50%' }} />}
+            </div>
+          );
+        }) : monthGrid.map((d, i) => {
+          if (!d) return <div key={i} style={{ aspectRatio: '1' }} />;
+          const isSel = isSameDay(d, selectedDate);
+          const isTod = isToday(d);
+          const isOther = d.getMonth() !== viewDate.getMonth();
+          return (
+            <div key={i} onClick={() => setSelectedDate(d)}
+              style={{ aspectRatio: '1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: 8, cursor: 'pointer', border: `1px solid ${isTod && !isSel ? C.orange : 'transparent'}`, background: isSel ? C.orange : 'transparent', fontSize: 13, color: isSel ? 'white' : isTod ? C.orange : C.white, fontWeight: isTod ? 700 : 400, opacity: isOther ? 0.3 : 1 }}>
+              {d.getDate()}
+              {hasEvent(d) && <div style={{ width: 4, height: 4, background: isSel ? 'white' : C.mint, borderRadius: '50%' }} />}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Events for selected day */}
+      <div style={{ marginTop: 12 }}>
+        <div style={{ fontSize: 12, color: C.soft, marginBottom: 10, paddingTop: 12, borderTop: `1px solid ${C.line}` }}>
+          {fmtDate(selectedDate)} — {selectedEvents.length > 0 ? `${selectedEvents.length} event${selectedEvents.length > 1 ? 's' : ''}` : 'No events'}
+        </div>
+        {selectedEvents.length === 0 && calEvents.length > 0 && (
+          <div style={{ fontSize: 13, color: C.soft, padding: '12px 0', textAlign: 'center' }}>
+            No events on this day. Upcoming:
+          </div>
+        )}
+        {(selectedEvents.length > 0 ? selectedEvents : calEvents.slice(0, 3)).map(evt => (
+          <div key={evt.id} onClick={() => onEventClick(evt)}
+            style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 10, padding: 12, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}>
+            <div style={{ width: 10, height: 10, borderRadius: '50%', background: evt.type === 'job' ? C.orange : C.warn, flexShrink: 0 }} />
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 14, fontWeight: 500, color: C.white }}>{evt.title}</div>
+              <div style={{ fontSize: 12, color: C.soft, marginTop: 2 }}>{evt.time} · {evt.duration}min · ⚡ Sample data</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ─── Profile Tab ──────────────────────────────────────────────────────────────
+function ProfileTab({ org, onToast }: { org: typeof DEMO_ORG_STATIC; onToast: (m: string) => void }) {
+  const [showBilling, setShowBilling] = useState(false);
+  const [showTara, setShowTara] = useState(false);
+  const pct = (org.minutesUsed / org.minutesCap) * 100;
+
+  return (
+    <>
+      <div style={{ marginBottom: 20 }}>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 22, color: C.white, marginBottom: 4 }}>{org.name}</div>
+        <div style={{ fontSize: 13, color: C.soft }}>{org.plan} plan · Active · ⚡ Sample data</div>
+      </div>
+
+      {/* Minutes */}
+      <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 18, marginBottom: 14 }}>
+        <div style={{ fontSize: 12, color: C.soft, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span>AI Voice Minutes</span><span>{org.minutesUsed} / {org.minutesCap}</span>
+        </div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 24, color: C.white, marginBottom: 10 }}>
+          {org.minutesUsed} <span style={{ fontSize: 14, fontWeight: 400, color: C.soft }}>of {org.minutesCap} min used</span>
+        </div>
+        <div style={{ height: 8, background: C.line, borderRadius: 4, overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${Math.min(pct, 100)}%`, background: `linear-gradient(90deg, ${C.orange}, #fb923c)`, borderRadius: 4 }} />
+        </div>
+      </div>
+
+      {/* Plan & forwarding */}
+      <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 18, marginBottom: 14 }}>
+        {[['Plan', org.plan], ['Forwarding', '✅ Active'], ['Phone', org.phone]].map(([k, v]) => (
+          <div key={k} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: `1px solid ${C.line}` }}>
+            <span style={{ fontSize: 13, color: C.soft }}>{k}</span>
+            <span style={{ fontSize: 13, fontWeight: 500, color: C.white }}>{v}</span>
+          </div>
+        ))}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0' }}>
+          <span style={{ fontSize: 13, color: C.soft }}>Status</span>
+          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 500, color: C.white }}>
+            <div style={{ width: 8, height: 8, borderRadius: '50%', background: C.mint, boxShadow: `0 0 0 2px rgba(52,211,153,0.3)` }} />Active
+          </span>
+        </div>
+      </div>
+
+      {/* Billing fold */}
+      <div style={{ marginBottom: 10 }}>
+        <div onClick={() => setShowBilling(v => !v)}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', padding: '10px 0', borderBottom: `1px solid ${C.line}`, userSelect: 'none' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: C.soft }}>💳 Billing</div>
+          <ChevronDown open={showBilling} />
+        </div>
+        {showBilling && (
+          <div style={{ padding: '12px 0 4px' }}>
+            <div style={{ fontSize: 13, color: C.soft, marginBottom: 12 }}>Current plan: {org.plan} · ⚡ Sample data</div>
+            <button onClick={() => onToast('Demo — this works in your real portal.')}
+              style={{ width: '100%', background: C.orange, color: 'white', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 600, padding: 14, cursor: 'pointer' }}>
+              Manage Billing ↗
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Tara settings fold */}
+      <div style={{ marginBottom: 10 }}>
+        <div onClick={() => setShowTara(v => !v)}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', padding: '10px 0', borderBottom: `1px solid ${C.line}`, userSelect: 'none' }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: C.soft }}>🤖 Tara Settings</div>
+          <ChevronDown open={showTara} />
+        </div>
+        {showTara && (
+          <div style={{ padding: '12px 0 4px' }}>
+            <div style={{ marginBottom: 14 }}>
+              <label style={{ fontSize: 12, color: C.soft, marginBottom: 6, display: 'block' }}>Greeting</label>
+              <textarea readOnly value="Hi, this is Tara with Green Plumbing. How can I help you today?"
+                style={{ width: '100%', background: C.bg, border: `1px solid ${C.line}`, color: C.white, fontFamily: 'Inter, sans-serif', fontSize: 14, padding: '10px 12px', borderRadius: 8, outline: 'none', boxSizing: 'border-box', resize: 'vertical', minHeight: 60 }} />
+            </div>
+            <button onClick={() => onToast('Demo — this works in your real portal.')}
+              style={{ width: '100%', background: C.orange, color: 'white', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 600, padding: 14, cursor: 'pointer' }}>
+              Save Tara Settings
+            </button>
+          </div>
+        )}
+      </div>
+
+      <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: C.orange, fontSize: 14, fontWeight: 500, padding: 14, border: '1px solid rgba(249,115,22,0.3)', borderRadius: 10, cursor: 'pointer', marginTop: 16, textDecoration: 'none', background: 'rgba(249,115,22,0.08)' }}>
+        🚀 Get Tara for your business ↗
+      </a>
+    </>
+  );
+}
+
+// ─── Constant org data (not date-dependent) ───────────────────────────────────
+const DEMO_ORG_STATIC = {
+  name: 'Green Plumbing',
+  plan: 'Starter',
+  phone: '(404) 555-0192',
+  minutesUsed: 312,
+  minutesCap: 500,
+  monthlyRecovered: 8400,
+  callsAnswered: 47,
+  openLeadCount: 6,
+};
+
+// ─── Demo Shell (the actual portal UI) ───────────────────────────────────────
+function DemoShell() {
+  const [root, setRoot] = useState<TabRoot>('home');
+  const [activeLead, setActiveLead] = useState<DemoLead | null>(null);
+  const [activeCalEvent, setActiveCalEvent] = useState<DemoCalEvent | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+
+  // Leads with mutable status
+  const [leads, setLeads] = useState<DemoLead[]>(() => {
+    const now = Date.now();
+    return [
+      { id: 'L1', name: 'Marcus Webb', phone: '(404) 555-0183', jobType: 'Emergency Leak', jobDescription: 'Water heater burst in basement, flooding', status: 'NEW', priority: 'URGENT', estimatedValue: 1800, createdAt: new Date(now - 3600000).toISOString(), transcript: 'Caller: Hi, my water heater just burst...\nTara: I\'m so sorry to hear that! This sounds like an emergency. Let me connect you with the team right away. Can I get your address?\nCaller: 142 Oakwood Drive...\nTara: Got it. Someone will call you back within 15 minutes. I\'ve marked this as urgent.' },
+      { id: 'L2', name: 'Sandra Kim', phone: '(770) 555-0247', jobType: 'Drain Cleaning', jobDescription: 'Kitchen sink slow drain, needs snaking', status: 'CONTACTED', priority: 'MEDIUM', estimatedValue: 275, createdAt: new Date(now - 86400000).toISOString(), transcript: 'Caller: Hi, my kitchen sink is draining really slowly...\nTara: I can definitely help with that! Is this a residential or commercial property?\nCaller: Residential, single family home.\nTara: Perfect. We can typically get someone out within 24-48 hours for a drain cleaning. What time works best?' },
+      { id: 'L3', name: 'David Osei', phone: '(404) 555-0319', jobType: 'Water Heater Install', jobDescription: 'Replace 15-yr old water heater, tankless preferred', status: 'QUALIFIED', priority: 'HIGH', estimatedValue: 3200, createdAt: new Date(now - 172800000).toISOString(), transcript: 'Caller: Looking to replace my old water heater...\nTara: Great timing! Tankless water heaters are very popular right now. What\'s the size of your home?\nCaller: About 2,400 square feet, 3 bathrooms.\nTara: For that size, I\'d recommend a 199,000 BTU unit. We can have someone come out for a free estimate.' },
+      { id: 'L4', name: 'Rachel Torres', phone: '(678) 555-0088', jobType: 'Pipe Repair', jobDescription: 'Burst pipe under slab, water damage visible', status: 'PROPOSAL', priority: 'URGENT', estimatedValue: 4500, createdAt: new Date(now - 259200000).toISOString(), transcript: 'Caller: We have water coming up through the floor...\nTara: That sounds like a slab leak — that\'s serious and I want to make sure we get someone out to you today. Are you home right now?\nCaller: Yes, I\'m here.\nTara: I\'m alerting the team right now. You should receive a callback in under 10 minutes.' },
+      { id: 'L5', name: 'James Holley', phone: '(404) 555-0552', jobType: 'Toilet Repair', jobDescription: 'Running toilet, flapper replacement', status: 'CLOSED_WON', priority: 'LOW', estimatedValue: 125, createdAt: new Date(now - 432000000).toISOString(), transcript: 'Caller: My toilet keeps running...\nTara: That\'s usually a quick fix! Is it running constantly or intermittently?\nCaller: Constantly.\nTara: Sounds like a flapper. We can get someone out same-day if you\'re flexible. Does 2pm or 4pm work?' },
+      { id: 'L6', name: 'Angela Price', phone: '(770) 555-0731', jobType: 'Faucet Install', jobDescription: 'Replace kitchen faucet, customer has new faucet', status: 'NEW', priority: 'MEDIUM', estimatedValue: 150, createdAt: new Date(now - 7200000).toISOString(), transcript: 'Caller: Hi, I bought a new kitchen faucet and need someone to install it...\nTara: That\'s a quick job, usually under an hour. Do you have the faucet already?\nCaller: Yes, it\'s a Moen pull-down sprayer.\nTara: Perfect. When are you available? We have openings this week.' },
+    ];
+  });
+
+  const [calEvents] = useState<DemoCalEvent[]>(() => {
+    const now = Date.now();
+    return [
+      { id: 'C1', title: 'Water Heater Install — David Osei', date: new Date(now + 86400000), time: '9:00 AM', duration: 240, type: 'job' },
+      { id: 'C2', title: 'Estimate — Rachel Torres (Slab Leak)', date: new Date(now + 3600000 * 3), time: '2:00 PM', duration: 60, type: 'estimate' },
+      { id: 'C3', title: 'Drain Cleaning — Sandra Kim', date: new Date(now + 86400000 * 2), time: '10:30 AM', duration: 90, type: 'job' },
+      { id: 'C4', title: 'Faucet Install — Angela Price', date: new Date(now + 86400000 * 3), time: '1:00 PM', duration: 60, type: 'job' },
+      { id: 'C5', title: 'Free Estimate — New Lead', date: new Date(now + 86400000 * 4), time: '3:30 PM', duration: 30, type: 'estimate' },
+    ];
+  });
+
+  function showToast(msg: string) {
+    setToast(msg);
+  }
+
+  const openCount = leads.filter(l => l.status !== 'CLOSED_WON' && l.status !== 'CLOSED_LOST').length;
+
+  return (
+    <div style={{ background: C.bg, color: C.white, fontFamily: 'Inter, system-ui, -apple-system, sans-serif', fontSize: 15, lineHeight: 1.45, minHeight: '100%', display: 'flex', flexDirection: 'column', overscrollBehavior: 'none', position: 'relative' }}>
+      {/* Demo CTA Banner */}
+      <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: C.orange, color: 'white', fontSize: 12, fontWeight: 700, padding: '8px 16px', textDecoration: 'none', flexShrink: 0, textAlign: 'center', flexWrap: 'wrap' }}>
+        🔒 Sample data · Get Tara for your business → <span style={{ textDecoration: 'underline' }}>Book a call</span>
+      </a>
+
+      {/* Header */}
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: C.card, borderBottom: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', height: 56, flexShrink: 0 }}>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: C.white, display: 'flex', alignItems: 'center', gap: 8 }}>
+          Forge<span style={{ color: C.orange }}>Pipeline</span> AI
+        </div>
+        <button style={{ background: 'none', border: 'none', color: C.soft, cursor: 'pointer', padding: 8, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}
+          onClick={() => showToast('Demo — this works in your real portal.')}>
+          <BellIcon />
+          {openCount > 0 && <div style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: C.orange, borderRadius: '50%', border: `2px solid ${C.card}` }} />}
+        </button>
+      </header>
+
+      {/* Main scroll area */}
+      <main style={{ flex: 1, overflowY: 'auto', padding: 16, paddingBottom: 80, WebkitOverflowScrolling: 'touch' as unknown as undefined }}>
+        {root === 'home' && <HomeTab leads={leads} org={DEMO_ORG_STATIC} onLeadClick={setActiveLead} calEvents={calEvents} />}
+        {root === 'leads' && <LeadsTab leads={leads} onLeadClick={setActiveLead} />}
+        {root === 'calendar' && <CalendarTab calEvents={calEvents} onEventClick={setActiveCalEvent} />}
+        {root === 'profile' && <ProfileTab org={DEMO_ORG_STATIC} onToast={showToast} />}
+      </main>
+
+      {/* Footer nav */}
+      <nav style={{ position: 'sticky', bottom: 0, left: 0, right: 0, zIndex: 50, background: C.card, borderTop: `1px solid ${C.line}`, display: 'flex', height: 64, flexShrink: 0 }}>
+        {([
+          { id: 'home', label: 'Home', Icon: HomeIcon },
+          { id: 'leads', label: 'Leads', Icon: LeadsIcon },
+          { id: 'calendar', label: 'Calendar', Icon: CalIcon },
+          { id: 'profile', label: 'Account', Icon: ProfileIcon },
+        ] as const).map(({ id, label, Icon }) => (
+          <button key={id} onClick={() => setRoot(id as TabRoot)}
+            style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, background: 'none', border: 'none', color: root === id ? C.orange : C.soft, cursor: 'pointer', fontSize: 11, fontFamily: 'Inter, sans-serif', padding: '8px 4px' }}>
+            <Icon />
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {/* Lead detail sheet */}
+      {activeLead && (
+        <LeadDetailSheet
+          lead={activeLead}
+          leads={leads}
+          setLeads={setLeads}
+          onClose={() => setActiveLead(null)}
+          onToast={showToast}
+        />
+      )}
+
+      {/* Calendar event detail modal */}
+      {activeCalEvent && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(8,14,25,0.75)', zIndex: 100, backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'flex-end' }} onClick={() => setActiveCalEvent(null)}>
+          <div style={{ background: C.card, borderRadius: '20px 20px 0 0', padding: '20px 20px 40px', width: '100%', boxSizing: 'border-box' }} onClick={e => e.stopPropagation()}>
+            <div style={{ width: 36, height: 4, background: C.line, borderRadius: 2, margin: '0 auto 16px' }} />
+            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 18, color: C.white, marginBottom: 8 }}>{activeCalEvent.title}</div>
+            <div style={{ fontSize: 14, color: C.soft, marginBottom: 4 }}>{fmtDate(activeCalEvent.date)} · {activeCalEvent.time}</div>
+            <div style={{ fontSize: 13, color: C.soft, marginBottom: 4 }}>Duration: {activeCalEvent.duration} min</div>
+            <div style={{ fontSize: 13, color: C.soft, marginBottom: 16 }}>Type: {activeCalEvent.type === 'job' ? '🔧 Job' : '📋 Estimate'} · ⚡ Sample data</div>
+            <button onClick={() => setActiveCalEvent(null)}
+              style={{ width: '100%', background: C.line, color: C.white, border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 600, padding: 14, cursor: 'pointer' }}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toast && <Toast message={toast} onDone={() => setToast(null)} />}
+    </div>
+  );
+}
+
+// ─── Keyframe injection ───────────────────────────────────────────────────────
+const KEYFRAME_CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@700;800&display=swap');
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes waveAnim0 { from { height: 60%; } to { height: 100%; } }
+@keyframes waveAnim1 { from { height: 40%; } to { height: 90%; } }
+@keyframes waveAnim2 { from { height: 70%; } to { height: 100%; } }
+@keyframes waveAnim3 { from { height: 30%; } to { height: 85%; } }
+@keyframes waveAnim4 { from { height: 50%; } to { height: 95%; } }
+* { box-sizing: border-box; }
+input::placeholder { color: #9CAFC5; }
+::-webkit-scrollbar { display: none; }
+scrollbar-width: none;
+`;
+
+// ─── Tara Marketing Page (desktop wrapper) ────────────────────────────────────
+export default function TaraPage() {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    function check() { setIsMobile(window.innerWidth < 768); }
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, []);
+
+  const features = [
+    '📞 Answers every missed call 24/7 — never miss a lead',
+    '🧠 Qualifies leads and captures job details automatically',
+    '📋 Sends you instant summaries with transcripts',
+    '📅 Books appointments directly into your calendar',
+    '💰 Tracks revenue recovered from missed calls',
+    '📱 This exact portal — your command center',
+  ];
+
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: KEYFRAME_CSS }} />
+
+      {isMobile ? (
+        // Mobile: full-screen demo with sticky CTA at bottom
+        <div style={{ position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: C.bg }}>
+          <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <DemoShell />
+          </div>
+          <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 1000, background: 'rgba(8,14,25,0.95)', borderTop: `1px solid ${C.line}`, padding: '12px 16px', paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+            <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
+              style={{ display: 'block', background: C.orange, color: 'white', textDecoration: 'none', textAlign: 'center', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, padding: '14px 20px', borderRadius: 12 }}>
+              🚀 Get Tara for your business → Book a Free Demo
+            </a>
+          </div>
+        </div>
+      ) : (
+        // Desktop: marketing copy left + phone frame right
+        <div style={{ minHeight: '100vh', background: '#050B14', display: 'flex', alignItems: 'stretch' }}>
+          {/* Left: marketing copy */}
+          <div style={{ flex: '0 0 42%', maxWidth: 520, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '60px 48px', position: 'sticky', top: 0, height: '100vh', overflowY: 'auto' }}>
+            {/* Logo */}
+            <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 20, color: C.white, marginBottom: 40, display: 'flex', alignItems: 'center', gap: 8 }}>
+              Forge<span style={{ color: C.orange }}>Pipeline</span> AI
+            </div>
+
+            <div style={{ fontSize: 13, fontWeight: 700, color: C.orange, textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 16 }}>
+              Live Demo →
+            </div>
+
+            <h1 style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 'clamp(28px, 3vw, 42px)', color: C.white, lineHeight: 1.2, margin: '0 0 20px' }}>
+              See Tara in action.
+            </h1>
+
+            <p style={{ fontSize: 17, color: C.soft, lineHeight: 1.65, margin: '0 0 32px' }}>
+              This is the exact portal your customers see when Tara answers their calls. Tap around — it&apos;s fully interactive.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 40 }}>
+              {features.map((f, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, fontSize: 15, color: C.white, lineHeight: 1.5 }}>
+                  {f}
+                </div>
+              ))}
+            </div>
+
+            <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
+              style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: C.orange, color: 'white', textDecoration: 'none', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, padding: '16px 28px', borderRadius: 12, marginBottom: 16 }}>
+              🚀 Get Tara for your plumbing business
+              <span style={{ fontSize: 14, opacity: 0.85 }}>→ Book a Free Demo Call</span>
+            </a>
+
+            <div style={{ fontSize: 13, color: C.soft }}>
+              No commitment · Setup in 24 hours · Cancel anytime
+            </div>
+          </div>
+
+          {/* Right: phone frame */}
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px 60px 40px 20px', background: 'linear-gradient(135deg, #080E19 0%, #0d1829 100%)' }}>
+            {/* Phone frame */}
+            <div style={{
+              width: '100%',
+              maxWidth: 390,
+              height: '100%',
+              maxHeight: 844,
+              background: '#000',
+              borderRadius: 50,
+              border: '2px solid #333',
+              boxShadow: '0 0 0 1px #1a1a1a, 0 40px 80px rgba(0,0,0,0.6), inset 0 0 0 1px rgba(255,255,255,0.05)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              position: 'relative',
+            }}>
+              {/* Notch */}
+              <div style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: 120, height: 32, background: '#000', borderRadius: '0 0 20px 20px', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
+                <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#1a1a1a', border: '1px solid #333' }} />
+                <div style={{ width: 50, height: 6, borderRadius: 3, background: '#1a1a1a' }} />
+              </div>
+              {/* Status bar */}
+              <div style={{ height: 44, background: C.card, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: '0 20px 6px', flexShrink: 0, zIndex: 1 }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: C.white }}>9:41</span>
+                <div style={{ display: 'flex', gap: 5, alignItems: 'center' }}>
+                  <div style={{ display: 'flex', gap: 1 }}>
+                    {[3, 5, 7, 9].map((h, i) => <div key={i} style={{ width: 3, height: h, background: C.white, borderRadius: 1 }} />)}
+                  </div>
+                  <svg width="14" height="10" viewBox="0 0 14 10" fill={C.white}><rect x="0" y="3" width="12" height="7" rx="1.5" fill="none" stroke={C.white} strokeWidth="1.2"/><rect x="12.3" y="4.5" width="1.5" height="3" rx="0.5" fill={C.white}/><rect x="1" y="4.5" width="8" height="4" rx="0.5" fill={C.white}/></svg>
+                </div>
+              </div>
+              {/* Demo content */}
+              <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', borderRadius: '0 0 48px 48px' }}>
+                <DemoShell />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

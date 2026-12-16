@@ -1522,3 +1522,15 @@
   font-family: 'Inter', monospace;
   font-size: 12px;
 }
+
+/* ─── Conversation View ──────────────────────────────────────────────────── */
+.convWrap { display: flex; flex-direction: column; flex: 1; overflow: hidden; height: 100%; }
+.convHeader { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.convBack { background: none; border: none; color: var(--soft); font-size: 20px; cursor: pointer; padding: 4px 8px 4px 0; display: flex; align-items: center; line-height: 1; }
+.convBubblesWrap { overflow-y: auto; padding: 12px 16px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.callerBubble { align-self: flex-start; background: #1E2A3B; color: #F8FAFC; border-radius: 16px 16px 16px 4px; padding: 10px 14px; max-width: 75%; font-size: 14px; line-height: 1.5; }
+.taraBubble { align-self: flex-end; background: #B87333; color: white; border-radius: 16px 16px 4px 16px; padding: 10px 14px; max-width: 75%; font-size: 14px; line-height: 1.5; }
+.convSection { font-size: 11px; color: var(--soft); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 12px 0px 4px; flex-shrink: 0; }
+.smsBubble { align-self: flex-end; background: #10B981; color: white; border-radius: 16px 16px 4px 16px; padding: 10px 14px; max-width: 85%; font-size: 13px; line-height: 1.5; }
+.noteInput { background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: var(--white); padding: 10px 14px; font-size: 14px; width: 100%; resize: none; outline: none; font-family: inherit; }
+.noteSend { background: #B87333; border: none; border-radius: 10px; color: white; padding: 10px 20px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
