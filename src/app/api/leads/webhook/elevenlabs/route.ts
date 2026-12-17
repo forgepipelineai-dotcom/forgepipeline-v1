@@ -260,23 +260,60 @@ function verifyELSignature(rawBody: string, sigHeader: string, eventTimestampSec
     return { ok: false, reason: 'Missing ElevenLabs-Signature header' };
   }
 
-  // 3. Timestamp tolerance — reject replays older than 5 min
-  if (eventTimestampSecs !== undefined) {
-    const ageSecs = Math.floor(Date.now() / 1000) - eventTimestampSecs;
-    if (Math.abs(ageSecs) > TIMESTAMP_TOLERANCE_SECS) {
-      return { ok: false, reason: `Timestamp out of tolerance: age=${ageSecs}s` };
+  // 3. Parse ElevenLabs-Signature header.
+  // EL sends one of two formats:
+  //   a) "t=<unix_ms>,v0=<hmac-sha256-hex>"  (standard ConvAI format)
+  //   b) "v0=<hmac-sha256-hex>"  (older/simple format)
+  // For format (a), the HMAC is computed over "<unix_ms>.<rawBody>".
+  // For format (b), the HMAC is computed over "<rawBody>" only.
+  let receivedHex: string;
+  let signedPayload: string;
+
+  const parts = sigHeader.split(',');
+  const tPart = parts.find((p) => p.startsWith('t='));
+  const v0Part = parts.find((p) => p.startsWith('v0='));
+
+  if (tPart && v0Part) {
+    // Format (a): t=<ts>,v0=<hex>
+    const tsStr = tPart.slice(2);
+    receivedHex = v0Part.slice(3);
+    signedPayload = `${tsStr}.${rawBody}`;
+
+    // Timestamp tolerance check using header timestamp (ms or secs)
+    const tsNum = parseInt(tsStr, 10);
+    if (!isNaN(tsNum)) {
+      // EL may send ms or secs — normalise to secs
+      const tsSecs = tsNum > 1e10 ? Math.floor(tsNum / 1000) : tsNum;
+      const ageSecs = Math.floor(Date.now() / 1000) - tsSecs;
+      if (Math.abs(ageSecs) > TIMESTAMP_TOLERANCE_SECS) {
+        return { ok: false, reason: `Timestamp out of tolerance: age=${ageSecs}s` };
+      }
     }
+  } else if (v0Part) {
+    // Format (b): v0=<hex> only
+    receivedHex = v0Part.slice(3);
+    signedPayload = rawBody;
+
+    // Fall back to payload timestamp for replay check
+    if (eventTimestampSecs !== undefined) {
+      const ageSecs = Math.floor(Date.now() / 1000) - eventTimestampSecs;
+      if (Math.abs(ageSecs) > TIMESTAMP_TOLERANCE_SECS) {
+        return { ok: false, reason: `Timestamp out of tolerance: age=${ageSecs}s` };
+      }
+    }
+  } else {
+    // Unknown format — log partial header for debugging (no secret exposed)
+    console.error('[elevenlabs webhook] Unknown sig format, header prefix:', sigHeader.slice(0, 30));
+    return { ok: false, reason: 'Unknown signature format' };
   }
 
   // 4. HMAC-SHA256 verification — constant-time comparison
-  // Format: v0=<hex>
-  const received = sigHeader.startsWith('v0=') ? sigHeader.slice(3) : sigHeader;
-  const expected = createHmac('sha256', secret).update(rawBody).digest('hex');
-  if (expected.length !== received.length) {
-    return { ok: false, reason: 'Signature length mismatch' };
+  const expected = createHmac('sha256', secret).update(signedPayload).digest('hex');
+  if (expected.length !== receivedHex.length) {
+    return { ok: false, reason: `Signature length mismatch (expected ${expected.length}, got ${receivedHex.length})` };
   }
   let diff = 0;
-  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ received.charCodeAt(i);
+  for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ receivedHex.charCodeAt(i);
   if (diff !== 0) {
     return { ok: false, reason: 'Signature mismatch' };
   }
