@@ -8,6 +8,7 @@ import { prisma } from '@/lib/db/client';
 import { sendPushToOrg } from '@/lib/push/send';
 
 export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
 export async function GET(req: NextRequest) {
