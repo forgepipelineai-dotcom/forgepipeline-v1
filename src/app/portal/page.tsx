@@ -196,6 +196,24 @@ function fmtMoney(n: number): string {
   return `$${Math.round(n).toLocaleString()}`;
 }
 
+function accentColorForStatus(status: LeadStatus): string {
+  if (status === 'NEEDS_CALLBACK') return 'var(--orange)';
+  if (status === 'NO_ANSWER') return 'var(--warn)';
+  if (status === 'CLOSED_WON') return 'var(--mint)';
+  if (status === 'CLOSED_LOST') return 'var(--danger)';
+  if (status === 'CONTACTED' || status === 'QUOTED' || status === 'PROPOSAL' || status === 'BOOKED') return '#3B82F6';
+  return 'var(--line)';
+}
+
+function dotColorForStatus(status: LeadStatus): string {
+  if (status === 'NEEDS_CALLBACK') return 'var(--orange)';
+  if (status === 'NO_ANSWER') return 'var(--warn)';
+  if (status === 'CLOSED_WON') return 'var(--mint)';
+  if (status === 'CLOSED_LOST') return 'var(--danger)';
+  if (status === 'CONTACTED' || status === 'QUOTED' || status === 'PROPOSAL' || status === 'BOOKED') return '#3B82F6';
+  return 'var(--soft)';
+}
+
 function getLeadBadgeClass(p: Priority, cssModule: typeof s): string {
   if (p === 'URGENT') return cssModule.badgeUrgent;
   if (p === 'HIGH') return cssModule.badgeHigh;
@@ -289,6 +307,26 @@ const SearchIcon = () => (
   <svg className={s.searchIcon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
     <circle cx="11" cy="11" r="8" />
     <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
+  </svg>
+);
+const HeaderSearchIcon = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <circle cx="11" cy="11" r="8" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round" />
+  </svg>
+);
+const WaveformIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <line x1="4" y1="12" x2="4" y2="12" strokeLinecap="round" />
+    <line x1="8" y1="8" x2="8" y2="16" strokeLinecap="round" />
+    <line x1="12" y1="5" x2="12" y2="19" strokeLinecap="round" />
+    <line x1="16" y1="8" x2="16" y2="16" strokeLinecap="round" />
+    <line x1="20" y1="11" x2="20" y2="13" strokeLinecap="round" />
+  </svg>
+);
+const FilterIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 const ChevronDownIcon = ({ open }: { open: boolean }) => (
@@ -662,7 +700,9 @@ function LeadDetailSheet({
   }
 
   function handleText() {
-    onToast('💬 Texting customers is coming soon');
+    if (lead.phone) {
+      window.location.href = `sms:${lead.phone}`;
+    }
   }
 
   function handleStepClick(step: { key: LeadStatus; label: string }) {
@@ -784,7 +824,6 @@ function LeadDetailSheet({
             <button className={s.btnSecondary} onClick={handleText}>
               <span className={s.btnIcon}>💬</span>
               Text
-              <span className={s.comingSoon}>soon</span>
             </button>
             <button
               className={s.btnMint}
@@ -796,13 +835,21 @@ function LeadDetailSheet({
             </button>
           </div>
 
-          {/* Tara's summary */}
-          <div className={s.taraBox}>
-            <div className={s.taraLabel}>🤖 Tara's Summary</div>
-            <div className={s.taraSummaryText}>
-              {lead.jobDescription ||
-                `${lead.name || 'This lead'} called about a ${lead.jobType || 'service request'}. Follow up to close.`}
-            </div>
+          {/* Tara's summary — structured fields */}
+          <div style={{ background: 'rgba(249,115,22,0.06)', border: '1px solid rgba(249,115,22,0.15)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const, color: 'var(--orange)', marginBottom: 10 }}>Tara’s Summary</div>
+            {[
+              { label: 'Area / Address', value: (lead as any).address || (lead as any).city || '—' },
+              { label: 'Urgency', value: priorityLabel(lead.priority) },
+              { label: 'Best callback time', value: (lead as any).bestCallbackTime || '—' },
+              { label: 'Already done', value: lead.activities?.find(a => a.type === 'note')?.description || '—' },
+              { label: 'Est. value', value: lead.estimatedValue ? fmtMoney(lead.estimatedValue) : '—' },
+            ].map(f => (
+              <div key={f.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                <span style={{ color: 'var(--soft)' }}>{f.label}</span>
+                <span style={{ color: 'var(--white)', fontWeight: 500, textAlign: 'right' as const, maxWidth: '55%' }}>{f.value}</span>
+              </div>
+            ))}
           </div>
 
           {/* Call recording */}
@@ -947,12 +994,14 @@ function HomePage({
   onLeadClick,
   notifPermission,
   onRequestNotif,
+  onViewAll,
 }: {
   leads: Lead[];
   stats: PortalStats | null;
   onLeadClick: (lead: Lead) => void;
   notifPermission: NotificationPermission;
   onRequestNotif: () => Promise<void>;
+  onViewAll: () => void;
 }) {
   const [selectedDate, setSelectedDate] = useState(new Date());
 
@@ -1010,84 +1059,55 @@ function HomePage({
 
   const hasEmergency = openLeads.some((l) => l.priority === 'URGENT' && l.status === 'NEW');
 
+  // Won job count derived from leads
+  const wonLeads = leads.filter(l => l.status === 'CLOSED_WON');
+  const wonJobCount = wonLeads.length;
+  const wonTotal = wonLeads.reduce((s, l) => s + (l.wonValue || l.estimatedValue || 0), 0);
+  const needsCallbackCount = stats?.needsCallback ?? leads.filter(l => l.status === 'NEEDS_CALLBACK').length;
+  const noAnswerCount = stats?.noAnswer ?? leads.filter(l => l.status === 'NO_ANSWER').length;
+  const contactedPct = stats?.contactedRate != null ? `${stats.contactedRate}%` : '—';
+
   return (
     <>
-      {/* Lead alerts banner */}
-      {notifPermission === 'default' && (
-        <div style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: '10px 14px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 13, color: 'var(--soft)' }}>🔔 Get notified when leads are waiting</span>
-          <button onClick={onRequestNotif} style={{ background: 'var(--orange)', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
-            Turn on alerts
-          </button>
+      {/* Won hero card */}
+      <div style={{
+        background: '#13181F',
+        borderRadius: 14,
+        padding: '16px 18px',
+        marginBottom: 12,
+        border: '1px solid rgba(52,211,153,0.15)',
+      }}>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, color: 'var(--soft)', marginBottom: 6 }}>WON THIS MONTH</div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 36, color: 'var(--white)', lineHeight: 1.1, marginBottom: 4 }}>
+          {stats ? fmtMoney(stats.monthlyRecovered || wonTotal) : wonTotal > 0 ? fmtMoney(wonTotal) : '—'}
         </div>
-      )}
-
-      {/* Emergency strip */}
-      {hasEmergency && (
-        <div
-          className={s.emergencyStrip}
-          onClick={() =>
-            onLeadClick(
-              openLeads.find((l) => l.priority === 'URGENT' && l.status === 'NEW')!
-            )
-          }
-        >
-          🚨 Emergency lead needs you now — tap to view
-        </div>
-      )}
-
-      {/* Banner card */}
-      <div className={s.bannerCard}>
-        <div className={s.bannerTitle}>Recovered this month</div>
-        <div className={s.bannerAmount}>
-          {stats ? fmtMoney(stats.monthlyRecovered) : '—'}
-        </div>
-        <div className={s.bannerMeta}>
-          {stats && (
-            <>
-              <div className={`${s.bannerStat} ${stats.vsLastMonthPct >= 0 ? s.up : s.down}`}>
-                {stats.vsLastMonthPct >= 0 ? '▲' : '▼'}{' '}
-                {Math.abs(stats.vsLastMonthPct)}% vs last month
-              </div>
-              <div className={s.bannerStat}>
-                {stats.callsAnswered > 0
-                  ? `📞 ${stats.callsAnswered} calls answered`
-                  : `📋 ${stats.leadsThisMonth ?? 0} leads captured`}
-              </div>
-            </>
-          )}
+        <div style={{ fontSize: 13, color: 'var(--soft)' }}>
+          From {wonJobCount} won job{wonJobCount !== 1 ? 's' : ''}
         </div>
       </div>
 
-      {/* Pipeline tiles */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-        <div style={{ background: 'var(--card)', border: '1px solid rgba(249,115,22,0.3)', borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>🔥</div>
-          <div style={{ fontSize: 11, color: '#F97316', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Needs Callback</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
-            {stats?.needsCallback ?? leads.filter(l => l.status === 'NEEDS_CALLBACK').length}
-          </div>
+      {/* 3-stat row */}
+      <div style={{
+        background: 'var(--card)',
+        borderRadius: 12,
+        padding: '14px 16px',
+        marginBottom: 16,
+        display: 'flex',
+        alignItems: 'center',
+      }}>
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 22, color: 'var(--white)' }}>{needsCallbackCount}</div>
+          <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2 }}>Needs callback</div>
         </div>
-        <div style={{ background: 'var(--card)', border: '1px solid rgba(251,191,36,0.25)', borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>🔁</div>
-          <div style={{ fontSize: 11, color: '#FBBF24', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Try Again</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
-            {stats?.noAnswer ?? leads.filter(l => l.status === 'NO_ANSWER').length}
-          </div>
+        <div style={{ width: 1, height: 36, background: 'var(--line)' }} />
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 22, color: 'var(--white)' }}>{noAnswerCount}</div>
+          <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2 }}>Try again</div>
         </div>
-        <div style={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>✓</div>
-          <div style={{ fontSize: 11, color: '#34D399', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Contacted</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
-            {stats?.contactedRate != null ? `${stats.contactedRate}%` : '—'}
-          </div>
-        </div>
-        <div style={{ background: 'var(--card)', border: '1px solid rgba(52,211,153,0.25)', borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>💰</div>
-          <div style={{ fontSize: 11, color: '#34D399', fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Won This Mo</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: 'var(--white)' }}>
-            {stats ? fmtMoney(stats.monthlyRecovered) : '—'}
-          </div>
+        <div style={{ width: 1, height: 36, background: 'var(--line)' }} />
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 22, color: 'var(--white)' }}>{contactedPct}</div>
+          <div style={{ fontSize: 11, color: 'var(--soft)', marginTop: 2 }}>Contacted</div>
         </div>
       </div>
 
@@ -1104,7 +1124,7 @@ function HomePage({
               className={`${s.weekDay} ${isTodayFlag ? s.today : ''} ${isSelected ? s.selected : ''}`}
               onClick={() => setSelectedDate(d)}
             >
-              <div className={s.weekDayLabel}>{format(d, 'EEE')}</div>
+              <div className={s.weekDayLabel}>{format(d, 'EEE').slice(0, 2).toUpperCase()}</div>
               <div className={s.weekDayNum}>{format(d, 'd')}</div>
               {hasLeads && <div className={s.weekDot} />}
             </div>
@@ -1112,10 +1132,20 @@ function HomePage({
         })}
       </div>
 
-      {/* Needs You queue */}
-      <div className={s.sectionHeader}>
-        Needs You
-        <span className={s.sectionCount}>{openLeads.length}</span>
+      {/* Needs You section header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--white)' }}>Needs You</span>
+          <span style={{ background: 'var(--line)', color: 'var(--soft)', fontSize: 11, padding: '2px 8px', borderRadius: 20 }}>{openLeads.length}</span>
+        </div>
+        <button style={{ background: 'transparent', border: 'none', color: 'var(--soft)', fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px' }}>
+          <FilterIcon /> Filter
+        </button>
+      </div>
+
+      {/* Date group */}
+      <div style={{ fontSize: 12, color: 'var(--soft)', marginBottom: 8 }}>
+        {format(selectedDate, 'MMM d')}
       </div>
 
       {openLeads.length === 0 ? (
@@ -1130,46 +1160,63 @@ function HomePage({
           <LeadCard key={lead.id} lead={lead} onClick={() => onLeadClick(lead)} />
         ))
       )}
+
+      {/* View all leads link */}
+      {openLeads.length > 0 && (
+        <div style={{ textAlign: 'center', padding: '12px 0 20px' }}>
+          <span
+            onClick={onViewAll}
+            style={{ fontSize: 13, color: 'var(--orange)', cursor: 'pointer', fontWeight: 500 }}
+          >
+            View all leads →
+          </span>
+        </div>
+      )}
     </>
   );
 }
 
-// ─── Lead Card ────────────────────────────────────────────────────────────────
+// ─── Lead Card (V4) ───────────────────────────────────────────────────────────
 
 function LeadCard({ lead, onClick }: { lead: Lead; onClick: () => void }) {
-  const isUrgent = lead.priority === 'URGENT';
-  const isHigh = lead.priority === 'HIGH';
   return (
     <div
-      className={`${s.leadCard} ${isUrgent ? s.urgent : ''} ${isHigh && !isUrgent ? s.high : ''}`}
       onClick={onClick}
+      style={{
+        background: 'var(--card)',
+        borderRadius: 12,
+        borderLeft: `4px solid ${accentColorForStatus(lead.status)}`,
+        padding: '12px 14px',
+        marginBottom: 8,
+        cursor: 'pointer',
+      }}
     >
-      <div className={s.leadCardTop}>
-        <div>
-          <div className={s.leadName}>{lead.name || lead.phone}</div>
-          {lead.jobDescription && (
-            <div className={s.leadDesc}>{lead.jobDescription}</div>
-          )}
-        </div>
-        <div className={s.leadTime}>{relativeTime(lead.createdAt)}</div>
-      </div>
-      <div className={s.leadCardBottom}>
-        <span className={`${s.badge} ${getLeadBadgeClass(lead.priority, s)}`}>
-          {priorityLabel(lead.priority)}
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+        <span style={{ fontWeight: 700, color: 'var(--white)', fontSize: 15, fontFamily: 'Manrope, sans-serif' }}>
+          {lead.name || lead.phone}
         </span>
-        {(() => {
-          const chip = statusChipInfo(lead);
-          return (
-            <span style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: chip.bg, color: chip.color }}>
-              {chip.emoji} {chip.label}
-            </span>
-          );
-        })()}
-        {lead.estimatedValue && (
-          <span style={{ fontSize: 11, color: 'var(--mint)', marginLeft: 'auto' }}>
+        <span style={{ fontSize: 12, color: 'var(--soft)', flexShrink: 0, marginLeft: 8 }}>
+          {relativeTime(lead.createdAt)}
+        </span>
+      </div>
+      {lead.jobDescription && (
+        <div style={{
+          fontSize: 13, color: 'var(--soft)', lineHeight: 1.5, marginBottom: 8,
+          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+        } as React.CSSProperties}>
+          {lead.jobDescription}
+        </div>
+      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--soft)' }}>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: dotColorForStatus(lead.status), flexShrink: 0, display: 'inline-block' }} />
+          {statusLabel(lead.status)}
+        </span>
+        {lead.estimatedValue ? (
+          <span style={{ fontSize: 14, fontWeight: 600, color: lead.status === 'CLOSED_WON' ? 'var(--mint)' : 'var(--white)' }}>
             {fmtMoney(lead.estimatedValue)}
           </span>
-        )}
+        ) : null}
       </div>
     </div>
   );
@@ -1796,6 +1843,46 @@ function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: Portal
 
 // ─── Main Portal ──────────────────────────────────────────────────────────────
 
+// ─── Tell Tara Panel ─────────────────────────────────────────────────────────
+
+function TellTaraPanel({ onClose, onToast }: { onClose: () => void; onToast: (m: string) => void }) {
+  const [msg, setMsg] = React.useState("");
+  const suggestions = [
+    "Follow up on the quote I sent",
+    "Mark this week as fully booked",
+    "Schedule callbacks for tomorrow morning",
+  ];
+  return (
+    <div style={{ position: "fixed", inset: 0, background: "rgba(8,14,25,0.75)", zIndex: 200, backdropFilter: "blur(4px)" }} onClick={onClose}>
+      <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: "var(--card)", borderRadius: "20px 20px 0 0", padding: "20px 16px 40px", zIndex: 201 }} onClick={e => e.stopPropagation()}>
+        <div style={{ width: 36, height: 4, background: "var(--line)", borderRadius: 2, margin: "0 auto 16px" }} />
+        <div style={{ fontFamily: "Manrope, sans-serif", fontWeight: 800, fontSize: 16, color: "var(--white)", marginBottom: 6 }}>Tell Tara to say…</div>
+        <div style={{ fontSize: 12, color: "var(--soft)", marginBottom: 16 }}>Or type a message below</div>
+        {suggestions.map((suggestion, i) => (
+          <button key={i}
+            onClick={() => { onToast("Sent to Tara ✓"); onClose(); }}
+            style={{ display: "block", width: "100%", textAlign: "left" as const, background: "rgba(249,115,22,0.08)", border: "1px solid rgba(249,115,22,0.2)", borderRadius: 10, color: "var(--white)", fontSize: 14, padding: "12px 14px", marginBottom: 8, cursor: "pointer" }}
+          >
+            {suggestion}
+          </button>
+        ))}
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <input
+            value={msg}
+            onChange={e => setMsg(e.target.value)}
+            placeholder="Type a message for Tara…"
+            style={{ flex: 1, background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 10, color: "var(--white)", padding: "10px 12px", fontSize: 14, outline: "none" }}
+          />
+          <button
+            onClick={() => { if (msg.trim()) { onToast("Sent to Tara ✓"); onClose(); } }}
+            style={{ background: "var(--orange)", border: "none", borderRadius: 10, color: "white", padding: "10px 16px", fontWeight: 600, cursor: "pointer", fontSize: 13 }}
+          >Send</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function PortalPage() {
   const router = useRouter();
   const supabase = createClientComponentClient();
@@ -1808,6 +1895,7 @@ export default function PortalPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [wonModalLead, setWonModalLead] = useState<Lead | null>(null);
   const [lostModalLead, setLostModalLead] = useState<Lead | null>(null);
+  const [showTellTara, setShowTellTara] = useState(false);
 
   // Session check — redirect to login if not authenticated (prevents 401 console noise)
   useEffect(() => {
@@ -2047,12 +2135,18 @@ export default function PortalPage() {
     <div className={s.portal}>
       {/* Header */}
       <header className={s.header}>
-        <div className={s.headerLogo}>
-          Forge<span>Pipeline</span> AI
-        </div>
-        <button className={s.headerBell} aria-label="Notifications">
+        <button className={s.headerBell} aria-label="Notifications" style={{ position: 'relative' }}>
           <BellIcon />
           {(openCount > 0 || hasUrgent) && <div className={s.bellBadge} />}
+        </button>
+        <div style={{ textAlign: 'center', flex: 1 }}>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: 'var(--white)', lineHeight: 1.2 }}>
+            {stats?.orgName || 'My Portal'}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--soft)', lineHeight: 1.2 }}>Powered by Tara</div>
+        </div>
+        <button className={s.headerBell} aria-label="Search">
+          <HeaderSearchIcon />
         </button>
       </header>
 
@@ -2073,6 +2167,7 @@ export default function PortalPage() {
                 onLeadClick={handleLeadClick}
                 notifPermission={notifPermission}
                 onRequestNotif={requestNotifPermission}
+                onViewAll={() => setRoot('leads')}
               />
             )}
             {root === 'leads' && (
@@ -2085,6 +2180,49 @@ export default function PortalPage() {
           </>
         )}
       </main>
+
+      {/* Tell Tara bar (home only) */}
+      {root === 'home' && (
+        <div style={{
+          background: 'var(--card)',
+          borderTop: '1px solid var(--line)',
+          padding: '8px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10,
+          flexShrink: 0,
+        }}>
+          <span style={{ color: 'var(--soft)', display: 'flex', alignItems: 'center' }}>
+            <WaveformIcon />
+          </span>
+          <div
+            onClick={() => setShowTellTara(true)}
+            style={{
+              flex: 1,
+              background: 'var(--bg)',
+              border: '1px solid var(--line)',
+              borderRadius: 20,
+              padding: '8px 14px',
+              fontSize: 14,
+              color: 'var(--soft)',
+              cursor: 'pointer',
+            }}
+          >
+            Tell Tara...
+          </div>
+          <button
+            onClick={() => setShowTellTara(true)}
+            style={{
+              width: 36, height: 36, borderRadius: '50%',
+              background: 'var(--orange)', border: 'none',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              cursor: 'pointer', flexShrink: 0, color: 'white',
+            }}
+          >
+            <MicIcon />
+          </button>
+        </div>
+      )}
 
       {/* Footer nav */}
       <nav className={s.footerNav}>
@@ -2152,6 +2290,11 @@ export default function PortalPage() {
       {/* Toast */}
       {toast && (
         <Toast message={toast} onDone={() => setToast(null)} />
+      )}
+
+      {/* Tell Tara panel */}
+      {showTellTara && (
+        <TellTaraPanel onClose={() => setShowTellTara(false)} onToast={showToast} />
       )}
     </div>
   );

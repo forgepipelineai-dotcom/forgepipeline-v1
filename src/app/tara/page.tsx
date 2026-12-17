@@ -47,6 +47,9 @@ interface DemoLead {
   createdAt: string;
   transcript: string;
   callbackAttempts?: CallbackAttemptDemo[];
+  address?: string;
+  city?: string;
+  bestCallbackTime?: string;
 }
 
 interface DemoCalEvent {
@@ -126,7 +129,8 @@ const MicIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none
 const ChevronDown = ({ open }: { open: boolean }) => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}><polyline points="6 9 12 15 18 9" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 const ChevronLeft = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="15 18 9 12 15 6" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 const ChevronRight = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6" strokeLinecap="round" strokeLinejoin="round"/></svg>;
-const SearchIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.soft, pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round"/></svg>;
+const SearchIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round"/></svg>;
+const SearchIconSmall = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.soft, pointerEvents: 'none' }}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65" strokeLinecap="round"/></svg>;
 const PlayIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>;
 const PauseIcon = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>;
 
@@ -527,20 +531,31 @@ function LeadDetailSheet({
 
           {/* Action buttons */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 20 }}>
-            <button onClick={() => onToast('Demo — this works in your real portal.')}
-              style={{ background: C.line, color: C.white, border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 13, fontWeight: 500, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
+            <a href={`sms:${lead.phone}`}
+              style={{ background: C.line, color: C.white, border: `1px solid ${C.line}`, borderRadius: 10, fontSize: 13, fontWeight: 500, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, textDecoration: 'none' }}>
               <span style={{ fontSize: 16 }}>💬</span>Text
-            </button>
+            </a>
             <button onClick={() => setShowTellTara(true)}
               style={{ background: 'rgba(52,211,153,0.15)', color: C.mint, border: '1px solid rgba(52,211,153,0.3)', borderRadius: 10, fontSize: 13, fontWeight: 500, padding: '12px 8px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
               <span style={{ fontSize: 16 }}>🤖</span>Tell Tara
             </button>
           </div>
 
-          {/* Tara's summary */}
-          <div style={{ background: 'rgba(249,115,22,0.08)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: 12, marginBottom: 16 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.08em', color: C.orange, marginBottom: 6 }}>🤖 Tara&apos;s Summary</div>
-            <div style={{ fontSize: 13, color: C.soft, lineHeight: 1.6 }}>{lead.jobDescription}</div>
+          {/* Tara's summary — structured fields */}
+          <div style={{ background: 'rgba(249,115,22,0.06)', border: '1px solid rgba(249,115,22,0.15)', borderRadius: 10, padding: '12px 14px', marginBottom: 16 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' as const, color: C.orange, marginBottom: 10 }}>Tara’s Summary</div>
+            {[
+              { label: 'Area / Address', value: lead.address || lead.city || '—' },
+              { label: 'Urgency', value: { URGENT: 'Emergency', HIGH: 'High', MEDIUM: 'Normal', LOW: 'Normal' }[lead.priority] },
+              { label: 'Best callback time', value: lead.bestCallbackTime || '—' },
+              { label: 'Already done', value: '—' },
+              { label: 'Est. value', value: fmtMoney(lead.estimatedValue) },
+            ].map(f => (
+              <div key={f.label} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                <span style={{ color: C.soft }}>{f.label}</span>
+                <span style={{ color: C.white, fontWeight: 500, textAlign: 'right' as const, maxWidth: '55%' }}>{f.value}</span>
+              </div>
+            ))}
           </div>
 
           {/* Recording */}
@@ -660,29 +675,55 @@ function LeadDetailSheet({
 }
 
 // ─── Lead Card ────────────────────────────────────────────────────────────────
+function accentColorDemo(status: LeadStatus): string {
+  if (status === 'NEEDS_CALLBACK') return C.orange;
+  if (status === 'NO_ANSWER') return C.warn;
+  if (status === 'CLOSED_WON') return C.mint;
+  if (status === 'CLOSED_LOST') return C.danger;
+  if (status === 'CONTACTED' || status === 'QUOTED' || status === 'PROPOSAL' || status === 'BOOKED') return '#3B82F6';
+  return C.line;
+}
+
+function dotColorDemo(status: LeadStatus): string {
+  if (status === 'NEEDS_CALLBACK') return C.orange;
+  if (status === 'NO_ANSWER') return C.warn;
+  if (status === 'CLOSED_WON') return C.mint;
+  if (status === 'CLOSED_LOST') return C.danger;
+  if (status === 'CONTACTED' || status === 'QUOTED' || status === 'PROPOSAL' || status === 'BOOKED') return '#3B82F6';
+  return C.soft;
+}
+
 function LeadCard({ lead, onClick }: { lead: DemoLead; onClick: () => void }) {
   return (
-    <div onClick={onClick}
+    <div
+      onClick={onClick}
       style={{
         background: C.card,
-        border: `1px solid ${C.line}`,
-        borderLeft: lead.priority === 'URGENT' ? `3px solid ${C.orange}` : lead.priority === 'HIGH' ? `3px solid ${C.warn}` : `1px solid ${C.line}`,
         borderRadius: 12,
-        padding: 14,
-        marginBottom: 10,
+        borderLeft: `4px solid ${accentColorDemo(lead.status)}`,
+        padding: '12px 14px',
+        marginBottom: 8,
         cursor: 'pointer',
-      }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-        <div>
-          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: C.white }}>{lead.name}</div>
-          <div style={{ fontSize: 13, color: C.soft, marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>{lead.jobDescription}</div>
-        </div>
-        <div style={{ fontSize: 11, color: C.soft, flexShrink: 0 }}>{relativeTime(lead.createdAt)}</div>
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+        <span style={{ fontWeight: 700, color: C.white, fontSize: 15, fontFamily: 'Manrope, sans-serif' }}>{lead.name}</span>
+        <span style={{ fontSize: 12, color: C.soft, flexShrink: 0, marginLeft: 8 }}>{relativeTime(lead.createdAt)}</span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' as const }}>
-        <span style={priorityBadgeStyle(lead.priority)}>{priorityLabel(lead.priority)}</span>
-        <span style={statusBadgeStyle(lead.status)}>{statusChipText(lead)}</span>
-        <span style={{ fontSize: 11, color: C.mint, marginLeft: 'auto' }}>{fmtMoney(lead.estimatedValue)}</span>
+      <div style={{
+        fontSize: 13, color: C.soft, lineHeight: 1.5, marginBottom: 8,
+        display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+      } as React.CSSProperties}>
+        {lead.jobDescription}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, color: C.soft }}>
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: dotColorDemo(lead.status), flexShrink: 0, display: 'inline-block' }} />
+          {statusLabel(lead.status)}
+        </span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: lead.status === 'CLOSED_WON' ? C.mint : C.white }}>
+          {fmtMoney(lead.estimatedValue)}
+        </span>
       </div>
     </div>
   );
@@ -708,57 +749,37 @@ function HomeTab({ leads, org, onLeadClick, calEvents = [] }: { leads: DemoLead[
     return order[a.priority] - order[b.priority];
   });
 
-  const hasEmergency = openLeads.some(l => l.priority === 'URGENT' && l.status === 'NEW');
-  const pct = (org.minutesUsed / org.minutesCap) * 100;
+  const wonJobCount = (org as any).wonJobCount ?? 2;
+  const needsCallbackCount = leads.filter(l => l.status === 'NEEDS_CALLBACK').length;
+  const noAnswerCount = leads.filter(l => l.status === 'NO_ANSWER').length;
+  const contactedCount = leads.filter(l => l.status === 'CONTACTED').length;
+  const totalOpen = openLeads.length;
+  const contactedPct = totalOpen > 0 ? Math.round((contactedCount / leads.length) * 100) : 0;
 
   return (
     <>
-      {hasEmergency && (
-        <div onClick={() => onLeadClick(openLeads.find(l => l.priority === 'URGENT' && l.status === 'NEW')!)}
-          style={{ background: C.orange, color: 'white', fontWeight: 700, fontSize: 13, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 8, borderRadius: 10, marginBottom: 12, cursor: 'pointer' }}>
-          🚨 Emergency lead needs you now — tap to view
-        </div>
-      )}
-
-      {/* Revenue card */}
-      <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: 18, marginBottom: 16 }}>
-        <div style={{ fontSize: 12, color: C.soft, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Recovered this month</div>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 32, color: C.white, lineHeight: 1.1 }}>{fmtMoney(org.monthlyRecovered)}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 8, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: C.mint }}>▲ 12% vs last month</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 13, color: C.soft }}>📞 {org.callsAnswered} calls answered</div>
-        </div>
+      {/* Won hero card */}
+      <div style={{ background: '#13181F', borderRadius: 14, padding: '16px 18px', marginBottom: 12, border: `1px solid rgba(52,211,153,0.15)` }}>
+        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, color: C.soft, marginBottom: 6 }}>WON THIS MONTH</div>
+        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 36, color: C.white, lineHeight: 1.1, marginBottom: 4 }}>{fmtMoney(org.monthlyRecovered)}</div>
+        <div style={{ fontSize: 13, color: C.soft }}>From {wonJobCount} won jobs</div>
       </div>
 
-      {/* Pipeline tiles */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
-        <div style={{ background: C.card, border: `1px solid rgba(249,115,22,0.3)`, borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>🔥</div>
-          <div style={{ fontSize: 11, color: C.orange, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Needs Callback</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
-            {leads.filter(l => l.status === 'NEEDS_CALLBACK').length}
-          </div>
+      {/* 3-stat row */}
+      <div style={{ background: C.card, borderRadius: 12, padding: '14px 16px', marginBottom: 16, display: 'flex', alignItems: 'center' }}>
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 22, color: C.white }}>{needsCallbackCount}</div>
+          <div style={{ fontSize: 11, color: C.soft, marginTop: 2 }}>Needs callback</div>
         </div>
-        <div style={{ background: C.card, border: `1px solid rgba(251,191,36,0.25)`, borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>🔁</div>
-          <div style={{ fontSize: 11, color: C.warn, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Try Again</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
-            {leads.filter(l => l.status === 'NO_ANSWER').length}
-          </div>
+        <div style={{ width: 1, height: 36, background: C.line }} />
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 22, color: C.white }}>{noAnswerCount}</div>
+          <div style={{ fontSize: 11, color: C.soft, marginTop: 2 }}>Try again</div>
         </div>
-        <div style={{ background: C.card, border: `1px solid ${C.line}`, borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>✓</div>
-          <div style={{ fontSize: 11, color: C.mint, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Contacted</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
-            {leads.filter(l => l.status === 'CONTACTED').length}
-          </div>
-        </div>
-        <div style={{ background: C.card, border: `1px solid rgba(52,211,153,0.25)`, borderRadius: 12, padding: '14px 16px' }}>
-          <div style={{ fontSize: 20, marginBottom: 4 }}>💰</div>
-          <div style={{ fontSize: 11, color: C.mint, fontWeight: 600, textTransform: 'uppercase' as const, letterSpacing: '0.06em', marginBottom: 4 }}>Won This Mo</div>
-          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 28, color: C.white }}>
-            {fmtMoney(org.monthlyRecovered)}
-          </div>
+        <div style={{ width: 1, height: 36, background: C.line }} />
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 22, color: C.white }}>{contactedPct}%</div>
+          <div style={{ fontSize: 11, color: C.soft, marginTop: 2 }}>Contacted</div>
         </div>
       </div>
 
@@ -774,8 +795,8 @@ function HomeTab({ leads, org, onLeadClick, calEvents = [] }: { leads: DemoLead[
                 background: isSel ? C.orange : C.card,
                 border: `1px solid ${isTodayFlag && !isSel ? C.orange : 'transparent'}`,
               }}>
-              <div style={{ fontSize: 10, color: isSel ? 'white' : isTodayFlag ? C.orange : C.soft, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                {d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2)}
+              <div style={{ fontSize: 10, color: isSel ? 'white' : isTodayFlag ? C.orange : C.soft, textTransform: 'uppercase' as const, letterSpacing: '0.05em' }}>
+                {d.toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 2).toUpperCase()}
               </div>
               <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 700, fontSize: 15, color: isSel ? 'white' : isTodayFlag ? C.orange : C.white }}>
                 {d.getDate()}
@@ -788,13 +809,32 @@ function HomeTab({ leads, org, onLeadClick, calEvents = [] }: { leads: DemoLead[
         })}
       </div>
 
-      {/* Needs You */}
-      <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: C.white, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        Needs You
-        <span style={{ fontSize: 12, fontWeight: 400, fontFamily: 'Inter, sans-serif', color: C.soft, background: C.line, padding: '2px 8px', borderRadius: 20 }}>{openLeads.length}</span>
+      {/* Needs You section header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: C.white }}>Needs You</span>
+          <span style={{ background: C.line, color: C.soft, fontSize: 11, padding: '2px 8px', borderRadius: 20 }}>{openLeads.length}</span>
+        </div>
+        <button style={{ background: 'transparent', border: 'none', color: C.soft, fontSize: 12, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px' }}>
+          Filter
+        </button>
+      </div>
+
+      {/* Date group */}
+      <div style={{ fontSize: 12, color: C.soft, marginBottom: 8 }}>
+        {selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
       </div>
 
       {openLeads.map(lead => <LeadCard key={lead.id} lead={lead} onClick={() => onLeadClick(lead)} />)}
+
+      {/* View all leads link */}
+      {openLeads.length > 0 && (
+        <div style={{ textAlign: 'center', padding: '12px 0 20px' }}>
+          <span style={{ fontSize: 13, color: C.orange, cursor: 'pointer', fontWeight: 500 }}>
+            View all leads →
+          </span>
+        </div>
+      )}
     </>
   );
 }
@@ -829,7 +869,7 @@ function LeadsTab({ leads, onLeadClick }: { leads: DemoLead[]; onLeadClick: (l: 
         <span style={{ fontSize: 12, fontWeight: 400, fontFamily: 'Inter, sans-serif', color: C.soft, background: C.line, padding: '2px 8px', borderRadius: 20 }}>{filtered.length}</span>
       </div>
       <div style={{ position: 'relative', marginBottom: 14 }}>
-        <SearchIcon />
+        <SearchIconSmall />
         <input
           value={query} onChange={e => setQuery(e.target.value)}
           placeholder="Search name, phone, job…"
@@ -1058,6 +1098,7 @@ const DEMO_ORG_STATIC = {
   monthlyRecovered: 8400,
   callsAnswered: 47,
   openLeadCount: 6,
+  wonJobCount: 2,
 };
 
 // ─── Demo Shell (the actual portal UI) ───────────────────────────────────────
@@ -1071,12 +1112,12 @@ function DemoShell() {
   const [leads, setLeads] = useState<DemoLead[]>(() => {
     const now = Date.now();
     return [
-      { id: 'L1', name: 'Marcus Webb', phone: '(404) 555-0183', jobType: 'Emergency Leak', jobDescription: 'Water heater burst in basement, flooding', status: 'NEEDS_CALLBACK', priority: 'URGENT', estimatedValue: 1800, needsCallbackAt: new Date(now - 20*60000).toISOString(), createdAt: new Date(now - 3600000).toISOString(), transcript: 'Caller: Hi, my water heater just burst...\nTara: I\'m so sorry to hear that! This sounds like an emergency. Let me connect you with the team right away. Can I get your address?\nCaller: 142 Oakwood Drive...\nTara: Got it. Someone will call you back within 15 minutes. I\'ve marked this as urgent.', callbackAttempts: [] },
-      { id: 'L2', name: 'Sandra Kim', phone: '(770) 555-0247', jobType: 'Drain Cleaning', jobDescription: 'Kitchen sink slow drain, needs snaking', status: 'NO_ANSWER', priority: 'MEDIUM', estimatedValue: 275, callbackCount: 2, lastCallbackAt: new Date(now - 180*60000).toISOString(), createdAt: new Date(now - 86400000).toISOString(), transcript: 'Caller: Hi, my kitchen sink is draining really slowly...\nTara: I can definitely help with that! Is this a residential or commercial property?\nCaller: Residential, single family home.\nTara: Perfect. We can typically get someone out within 24-48 hours for a drain cleaning. What time works best?', callbackAttempts: [{ id: 'CA1', outcome: 'NO_ANSWER', createdAt: new Date(now - 180*60000).toISOString() }, { id: 'CA2', outcome: 'VOICEMAIL', createdAt: new Date(now - 360*60000).toISOString() }] },
-      { id: 'L3', name: 'David Osei', phone: '(404) 555-0319', jobType: 'Water Heater Install', jobDescription: 'Replace 15-yr old water heater, tankless preferred', status: 'QUOTED', priority: 'HIGH', estimatedValue: 3200, createdAt: new Date(now - 172800000).toISOString(), transcript: 'Caller: Looking to replace my old water heater...\nTara: Great timing! Tankless water heaters are very popular right now. What\'s the size of your home?\nCaller: About 2,400 square feet, 3 bathrooms.\nTara: For that size, I\'d recommend a 199,000 BTU unit. We can have someone come out for a free estimate.', callbackAttempts: [] },
-      { id: 'L4', name: 'Rachel Torres', phone: '(678) 555-0088', jobType: 'Pipe Repair', jobDescription: 'Burst pipe under slab, water damage visible', status: 'BOOKED', priority: 'URGENT', estimatedValue: 4500, createdAt: new Date(now - 259200000).toISOString(), transcript: 'Caller: We have water coming up through the floor...\nTara: That sounds like a slab leak — that\'s serious and I want to make sure we get someone out to you today. Are you home right now?\nCaller: Yes, I\'m here.\nTara: I\'m alerting the team right now. You should receive a callback in under 10 minutes.', callbackAttempts: [] },
+      { id: 'L1', name: 'Marcus Webb', phone: '(404) 555-0183', jobType: 'Emergency Leak', jobDescription: 'Water heater burst in basement, flooding', address: '142 Oakwood Drive', city: 'Atlanta, GA', bestCallbackTime: 'ASAP', status: 'NEEDS_CALLBACK', priority: 'URGENT', estimatedValue: 1800, needsCallbackAt: new Date(now - 20*60000).toISOString(), createdAt: new Date(now - 3600000).toISOString(), transcript: 'Caller: Hi, my water heater just burst...\nTara: I\'m so sorry to hear that! This sounds like an emergency. Let me connect you with the team right away. Can I get your address?\nCaller: 142 Oakwood Drive...\nTara: Got it. Someone will call you back within 15 minutes. I\'ve marked this as urgent.', callbackAttempts: [] },
+      { id: 'L2', name: 'Sandra Kim', phone: '(770) 555-0247', jobType: 'Drain Cleaning', jobDescription: 'Kitchen sink slow drain, needs snaking', address: '88 Peachtree Ln', city: 'Marietta, GA', bestCallbackTime: 'Afternoons preferred', status: 'NO_ANSWER', priority: 'MEDIUM', estimatedValue: 275, callbackCount: 2, lastCallbackAt: new Date(now - 180*60000).toISOString(), createdAt: new Date(now - 86400000).toISOString(), transcript: 'Caller: Hi, my kitchen sink is draining really slowly...\nTara: I can definitely help with that! Is this a residential or commercial property?\nCaller: Residential, single family home.\nTara: Perfect. We can typically get someone out within 24-48 hours for a drain cleaning. What time works best?', callbackAttempts: [{ id: 'CA1', outcome: 'NO_ANSWER', createdAt: new Date(now - 180*60000).toISOString() }, { id: 'CA2', outcome: 'VOICEMAIL', createdAt: new Date(now - 360*60000).toISOString() }] },
+      { id: 'L3', name: 'David Osei', phone: '(404) 555-0319', jobType: 'Water Heater Install', jobDescription: 'Replace 15-yr old water heater, tankless preferred', address: '310 Maple Ave', city: 'Decatur, GA', bestCallbackTime: 'Weekday mornings', status: 'QUOTED', priority: 'HIGH', estimatedValue: 3200, createdAt: new Date(now - 172800000).toISOString(), transcript: 'Caller: Looking to replace my old water heater...\nTara: Great timing! Tankless water heaters are very popular right now. What\'s the size of your home?\nCaller: About 2,400 square feet, 3 bathrooms.\nTara: For that size, I\'d recommend a 199,000 BTU unit. We can have someone come out for a free estimate.', callbackAttempts: [] },
+      { id: 'L4', name: 'Rachel Torres', phone: '(678) 555-0088', jobType: 'Pipe Repair', jobDescription: 'Burst pipe under slab, water damage visible', address: '55 Riverside Dr', city: 'Smyrna, GA', bestCallbackTime: 'ASAP', status: 'BOOKED', priority: 'URGENT', estimatedValue: 4500, createdAt: new Date(now - 259200000).toISOString(), transcript: 'Caller: We have water coming up through the floor...\nTara: That sounds like a slab leak — that\'s serious and I want to make sure we get someone out to you today. Are you home right now?\nCaller: Yes, I\'m here.\nTara: I\'m alerting the team right now. You should receive a callback in under 10 minutes.', callbackAttempts: [] },
       { id: 'L5', name: 'James Holley', phone: '(404) 555-0552', jobType: 'Toilet Repair', jobDescription: 'Running toilet, flapper replacement', status: 'CLOSED_WON', priority: 'LOW', estimatedValue: 125, wonValue: 125, createdAt: new Date(now - 432000000).toISOString(), transcript: 'Caller: My toilet keeps running...\nTara: That\'s usually a quick fix! Is it running constantly or intermittently?\nCaller: Constantly.\nTara: Sounds like a flapper. We can get someone out same-day if you\'re flexible. Does 2pm or 4pm work?', callbackAttempts: [] },
-      { id: 'L6', name: 'Angela Price', phone: '(770) 555-0731', jobType: 'Faucet Install', jobDescription: 'Replace kitchen faucet, customer has new faucet', status: 'CONTACTED', priority: 'MEDIUM', estimatedValue: 150, createdAt: new Date(now - 7200000).toISOString(), transcript: 'Caller: Hi, I bought a new kitchen faucet and need someone to install it...\nTara: That\'s a quick job, usually under an hour. Do you have the faucet already?\nCaller: Yes, it\'s a Moen pull-down sprayer.\nTara: Perfect. When are you available? We have openings this week.', callbackAttempts: [] },
+      { id: 'L6', name: 'Angela Price', phone: '(770) 555-0731', jobType: 'Faucet Install', jobDescription: 'Replace kitchen faucet, customer has new faucet', address: '217 Birchwood Ct', city: 'Tucker, GA', bestCallbackTime: 'Evenings after 5pm', status: 'CONTACTED', priority: 'MEDIUM', estimatedValue: 150, createdAt: new Date(now - 7200000).toISOString(), transcript: 'Caller: Hi, I bought a new kitchen faucet and need someone to install it...\nTara: That\'s a quick job, usually under an hour. Do you have the faucet already?\nCaller: Yes, it\'s a Moen pull-down sprayer.\nTara: Perfect. When are you available? We have openings this week.', callbackAttempts: [] },
       { id: 'L7', name: 'Kevin Park', phone: '(404) 555-0801', jobType: 'HVAC', jobDescription: 'AC not cooling, needs service call', status: 'CLOSED_LOST', priority: 'MEDIUM', estimatedValue: 350, lostReason: 'Went with another company', createdAt: new Date(now - 7*86400000).toISOString(), transcript: 'Caller: Hi my AC is not cooling...\nTara: Sorry to hear that! What\'s the brand and approximate age of your unit?\nCaller: It\'s a Carrier, about 8 years old.\nTara: Got it. We can have a technician out to diagnose it. Would tomorrow work for you?', callbackAttempts: [] },
     ];
   });
@@ -1100,21 +1141,29 @@ function DemoShell() {
 
   return (
     <div style={{ background: C.bg, color: C.white, fontFamily: 'Inter, system-ui, -apple-system, sans-serif', fontSize: 15, lineHeight: 1.45, minHeight: '100%', display: 'flex', flexDirection: 'column', overscrollBehavior: 'none', position: 'relative' }}>
-      {/* Demo CTA Banner */}
-      <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: C.orange, color: 'white', fontSize: 12, fontWeight: 700, padding: '8px 16px', textDecoration: 'none', flexShrink: 0, textAlign: 'center', flexWrap: 'wrap' }}>
-        🔒 Sample data · Get Tara for your business → <span style={{ textDecoration: 'underline' }}>Book a call</span>
-      </a>
+      {/* Demo CTA Banner — slim strip */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(8,14,25,0.9)', borderBottom: `1px solid ${C.line}`, padding: '6px 14px', flexShrink: 0 }}>
+        <span style={{ fontSize: 11, color: C.soft }}>Interactive demo · Sample data</span>
+        <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
+          style={{ background: '#B87333', color: 'white', fontSize: 11, fontWeight: 700, padding: '5px 12px', borderRadius: 20, textDecoration: 'none', flexShrink: 0 }}>
+          Book a call
+        </a>
+      </div>
 
       {/* Header */}
-      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: C.card, borderBottom: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 16px', height: 56, flexShrink: 0 }}>
-        <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 17, color: C.white, display: 'flex', alignItems: 'center', gap: 8 }}>
-          Forge<span style={{ color: C.orange }}>Pipeline</span> AI
-        </div>
+      <header style={{ position: 'sticky', top: 0, zIndex: 50, background: C.card, borderBottom: `1px solid ${C.line}`, display: 'flex', alignItems: 'center', padding: '0 16px', height: 56, flexShrink: 0 }}>
         <button style={{ background: 'none', border: 'none', color: C.soft, cursor: 'pointer', padding: 8, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}
           onClick={() => showToast('Demo — this works in your real portal.')}>
           <BellIcon />
           {openCount > 0 && <div style={{ position: 'absolute', top: 6, right: 6, width: 8, height: 8, background: C.orange, borderRadius: '50%', border: `2px solid ${C.card}` }} />}
+        </button>
+        <div style={{ flex: 1, textAlign: 'center' }}>
+          <div style={{ fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 16, color: C.white, lineHeight: 1.2 }}>Green Plumbing</div>
+          <div style={{ fontSize: 11, color: C.soft, lineHeight: 1.2 }}>Powered by Tara</div>
+        </div>
+        <button style={{ background: 'none', border: 'none', color: C.soft, cursor: 'pointer', padding: 8, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          onClick={() => showToast('Demo — this works in your real portal.')}>
+          <SearchIcon />
         </button>
       </header>
 
@@ -1125,6 +1174,29 @@ function DemoShell() {
         {root === 'calendar' && <CalendarTab calEvents={calEvents} onEventClick={setActiveCalEvent} />}
         {root === 'profile' && <ProfileTab org={DEMO_ORG_STATIC} onToast={showToast} />}
       </main>
+
+      {/* Tell Tara bar (home only) */}
+      {root === 'home' && (
+        <div style={{ background: C.card, borderTop: `1px solid ${C.line}`, padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          <span style={{ color: C.soft, display: 'flex', alignItems: 'center' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+              <line x1="4" y1="12" x2="4" y2="12" strokeLinecap="round" />
+              <line x1="8" y1="8" x2="8" y2="16" strokeLinecap="round" />
+              <line x1="12" y1="5" x2="12" y2="19" strokeLinecap="round" />
+              <line x1="16" y1="8" x2="16" y2="16" strokeLinecap="round" />
+              <line x1="20" y1="11" x2="20" y2="13" strokeLinecap="round" />
+            </svg>
+          </span>
+          <div onClick={() => showToast('Demo — this works in your real portal.')}
+            style={{ flex: 1, background: C.bg, border: `1px solid ${C.line}`, borderRadius: 20, padding: '8px 14px', fontSize: 14, color: C.soft, cursor: 'pointer' }}>
+            Tell Tara...
+          </div>
+          <button onClick={() => showToast('Demo — this works in your real portal.')}
+            style={{ width: 36, height: 36, borderRadius: '50%', background: C.orange, border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0, color: 'white' }}>
+            <MicIcon />
+          </button>
+        </div>
+      )}
 
       {/* Footer nav */}
       <nav style={{ position: 'sticky', bottom: 0, left: 0, right: 0, zIndex: 50, background: C.card, borderTop: `1px solid ${C.line}`, display: 'flex', height: 64, flexShrink: 0 }}>
@@ -1222,10 +1294,12 @@ export default function TaraPage() {
           <div style={{ flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <DemoShell />
           </div>
-          <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 1000, background: 'rgba(8,14,25,0.95)', borderTop: `1px solid ${C.line}`, padding: '12px 16px', paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+          {/* Demo footer strip — slim, non-intrusive */}
+          <div style={{ position: 'fixed', bottom: 0, left: 0, right: 0, zIndex: 1000, background: C.card, borderTop: `1px solid ${C.line}`, padding: '8px 16px', paddingBottom: 'max(8px, env(safe-area-inset-bottom))', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 12, color: C.soft }}>Interactive demo</span>
             <a href="https://cal.com/forgepipeline/30min" target="_blank" rel="noopener noreferrer"
-              style={{ display: 'block', background: C.orange, color: 'white', textDecoration: 'none', textAlign: 'center', fontFamily: 'Manrope, sans-serif', fontWeight: 800, fontSize: 15, padding: '14px 20px', borderRadius: 12 }}>
-              🚀 Get Tara for your business → Book a Free Demo
+              style={{ background: '#B87333', color: 'white', textDecoration: 'none', fontWeight: 700, fontSize: 12, padding: '6px 14px', borderRadius: 20 }}>
+              Book a call
             </a>
           </div>
         </div>
