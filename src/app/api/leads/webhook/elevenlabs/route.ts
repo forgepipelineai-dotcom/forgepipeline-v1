@@ -180,14 +180,16 @@ function redactPII(text: string | null | undefined): string | null | undefined {
     .replace(/(?:policy|claim|member)[^\d]*\b([A-Z0-9]{6,16})\b/gi, (m, n) => m.replace(n, '[POLICY REDACTED]'));
 }
 
-// ─── Upsert (same logic as inbound route) ────────────────────────────────────
+// ─── Upsert using actual production schema ────────────────────────────────────
+// Schema: leads.phone (not phone_e164), source=LeadSource enum, status=LeadStatus enum
+// organizationId is required; orgId is passed in from agent lookup.
 
 async function upsertLead(data: {
-  source: string;
+  organizationId: string;
   name?: string | null;
-  phone_e164?: string | null;
+  phone_e164?: string | null; // stored in 'phone' column
   email?: string | null;
-  need?: string | null;
+  need?: string | null;       // stored in 'jobDescription' column
   notes?: string | null;
 }): Promise<string | null> {
   const client = await pool.connect();
@@ -195,33 +197,40 @@ async function upsertLead(data: {
     await client.query('BEGIN');
     let leadId: string | null = null;
 
+    // Match by phone within the same org first, then email
     if (data.phone_e164) {
-      const r = await client.query('SELECT id FROM leads WHERE phone_e164 = $1 LIMIT 1', [data.phone_e164]);
+      const r = await client.query(
+        'SELECT id FROM leads WHERE phone = $1 AND "organizationId" = $2 LIMIT 1',
+        [data.phone_e164, data.organizationId]
+      );
       if (r.rows.length > 0) leadId = r.rows[0].id;
     }
     if (!leadId && data.email) {
-      const r = await client.query('SELECT id FROM leads WHERE lower(email) = $1 LIMIT 1', [data.email]);
+      const r = await client.query(
+        'SELECT id FROM leads WHERE lower(email) = $1 AND "organizationId" = $2 LIMIT 1',
+        [data.email, data.organizationId]
+      );
       if (r.rows.length > 0) leadId = r.rows[0].id;
     }
 
     if (leadId) {
       await client.query(
         `UPDATE leads SET
-           updated_at = NOW(),
-           name       = COALESCE(NULLIF(name, ''),       $2),
-           phone_e164 = COALESCE(NULLIF(phone_e164, ''), $3),
-           email      = COALESCE(NULLIF(email, ''),      $4),
-           need       = COALESCE(NULLIF(need, ''),       $5),
-           notes      = COALESCE(NULLIF(notes, ''),      $6)
+           "updatedAt"      = NOW(),
+           name             = COALESCE(NULLIF(name, ''),               $2),
+           phone            = COALESCE(NULLIF(phone, ''),              $3),
+           email            = COALESCE(NULLIF(email, ''),             $4),
+           "jobDescription" = COALESCE(NULLIF("jobDescription", ''),  $5),
+           notes            = COALESCE(NULLIF(notes, ''),             $6)
          WHERE id = $1`,
         [leadId, data.name || null, data.phone_e164 || null, data.email || null, data.need || null, data.notes || null]
       );
     } else {
       const r = await client.query(
-        `INSERT INTO leads (source, name, phone_e164, email, need, notes, status)
-         VALUES ($1, $2, $3, $4, $5, $6, 'new')
+        `INSERT INTO leads ("organizationId", source, name, phone, email, "jobDescription", notes, status)
+         VALUES ($1, 'INBOUND_CALL', $2, $3, $4, $5, $6, 'NEW')
          RETURNING id`,
-        [data.source, data.name || null, data.phone_e164 || null, data.email || null, data.need || null, data.notes || null]
+        [data.organizationId, data.name || null, data.phone_e164 || null, data.email || null, data.need || null, data.notes || null]
       );
       leadId = r.rows[0].id;
     }
@@ -388,8 +397,26 @@ export async function POST(req: NextRequest) {
   const redactedNeed = redactPII(need);
   const notes = redactedSummary ? `ElevenLabs summary: ${redactedSummary}` : null;
 
+  // Look up org by EL agent ID (required for lead + call_logs insert)
+  const agentId = conv.agent_id ?? '';
+  let orgId: string | null = null;
+  try {
+    const orgRow = await prisma.organization.findFirst({
+      where: { elevenLabsAgentId: agentId },
+      select: { id: true },
+    });
+    orgId = orgRow?.id ?? null;
+  } catch (err) {
+    console.error('[elevenlabs webhook] org lookup error:', err);
+  }
+
+  if (!orgId) {
+    console.warn('[elevenlabs webhook] No org for agentId:', agentId, '-- skipping lead upsert');
+    return NextResponse.json({ ok: true, skipped: 'no_org_for_agent' });
+  }
+
   const leadId = await upsertLead({
-    source: 'phone',
+    organizationId: orgId,
     name,
     phone_e164,
     email: normalEmail,
@@ -397,15 +424,10 @@ export async function POST(req: NextRequest) {
     notes,
   });
 
-  // ─── Write call_logs record (callsAnswered metric) ─────────────────────────────
-  // Look up org by elevenLabsAgentId so the stats API can count calls per org.
-  const agentId = conv.agent_id ?? '';
+  // Write call_logs record (callsAnswered metric)
   if (agentId && conv.conversation_id) {
     try {
-      const org = await prisma.organization.findFirst({
-        where: { elevenLabsAgentId: agentId },
-        select: { id: true },
-      });
+      const org = { id: orgId };
       if (org) {
         const callerPhone = phone_e164 ?? 'unknown';
         const durationSecs = typeof conv.call_duration_secs === 'number' ? Math.round(conv.call_duration_secs) : 0;
