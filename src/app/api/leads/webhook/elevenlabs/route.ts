@@ -42,27 +42,51 @@ const OWNER_PHONE = '+14043886888'; // Trevor
 // Use the Low Volume messaging service (VERIFIED campaign CEBF8VI) for owner alerts
 const ALERT_FROM_SERVICE = 'MGe64a80f6397a71a1ecd155b107e80ff2';
 
+// Extract the caller name from the summary as a fallback.
+// Summary often starts with "Mike Sellers reported..." or "Caller Mike Sellers said..."
+function extractNameFromSummary(summary: string | null): string | null {
+  if (!summary) return null;
+  // "Mike Sellers reported..." → "Mike Sellers"
+  const m = summary.match(/^([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)/);
+  return m ? m[1].trim() : null;
+}
+
+// Truncate at a word boundary, never mid-word
+function truncateWords(str: string, maxLen: number): string {
+  if (str.length <= maxLen) return str;
+  const cut = str.lastIndexOf(' ', maxLen);
+  return cut > 0 ? str.slice(0, cut) + '…' : str.slice(0, maxLen) + '…';
+}
+
 async function sendOwnerAlert(params: {
   name: string | null;
   phone_e164: string | null;
   need: string | null;
   summary: string | null;
+  callbackTime?: string | null;
   conversationId: string | null;
 }): Promise<string | null> {
   if (!TWILIO_SID || !TWILIO_TOKEN) return null;
-  const { name, phone_e164, need, summary } = params;
+  const { name, phone_e164, need, summary, callbackTime } = params;
+
+  const displayName = name || extractNameFromSummary(summary) || 'Caller';
   const displayPhone = phone_e164
     ? phone_e164.replace('+1', '').replace(/^(\d{3})(\d{3})(\d{4})$/, '$1-$2-$3')
-    : 'unknown';
-  const lines = [
-    `New lead from Tara call:`,
-    `Name: ${name || 'unknown'}`,
-    `Phone: ${displayPhone}`,
-    need ? `Need: ${need.substring(0, 60)}` : null,
-    summary ? `Summary: ${summary.substring(0, 80)}` : null,
-  ].filter(Boolean) as string[];
+    : '—';
+  const issueText = need || (summary ? truncateWords(summary, 80) : 'See portal');
+  const callbackText = callbackTime || 'ASAP';
+  const portalUrl = 'https://app.forgepipelineai.com/portal';
 
-  const body = lines.join('\n');
+  // Approved format — max 320 chars, no mid-word truncation
+  // "New lead · Mike Sellers · 404-555-0192\nUrgent: [issue]\nCallback: [time]\nView: [link]"
+  const line1 = `New lead \u00b7 ${displayName} \u00b7 ${displayPhone}`;
+  const line3 = `Callback: ${callbackText}`;
+  const line4 = `View: ${portalUrl}`;
+  const overhead = line1.length + line3.length + line4.length + 3; // 3 newlines
+  const issueMaxLen = Math.max(10, 320 - overhead - 'Urgent: '.length);
+  const line2 = `Urgent: ${truncateWords(issueText, issueMaxLen)}`;
+
+  const body = [line1, line2, line3, line4].join('\n');
   const encoded = new URLSearchParams({
     To: OWNER_PHONE,
     MessagingServiceSid: ALERT_FROM_SERVICE,
@@ -391,11 +415,13 @@ export async function POST(req: NextRequest) {
   const transcript = conv.transcript;
   const summary = conv.analysis?.transcript_summary;
 
-  // Extract from data_collection_results first, fall back to transcript scan
-  let name: string | null = dcVal(dcResults, 'full_name') || dcVal(dcResults, 'name') || null;
-  let phoneRaw: string | null = dcVal(dcResults, 'phone') || dcVal(dcResults, 'phone_number') || null;
+  // Extract from data_collection_results first (caller_name is configured on the agent)
+  // Fall back to transcript scan, then summary name extraction — never use "unknown"
+  let name: string | null = dcVal(dcResults, 'caller_name') || dcVal(dcResults, 'full_name') || dcVal(dcResults, 'name') || null;
+  let phoneRaw: string | null = dcVal(dcResults, 'phone_number') || dcVal(dcResults, 'phone') || null;
   let email: string | null = dcVal(dcResults, 'email') || null;
   let need: string | null = dcVal(dcResults, 'primary_need') || dcVal(dcResults, 'need') || null;
+  let callbackTime: string | null = dcVal(dcResults, 'callback_time') || null;
 
   if (!name || !phoneRaw || !email) {
     const extracted = extractFromTranscript(transcript);
@@ -403,6 +429,8 @@ export async function POST(req: NextRequest) {
     if (!phoneRaw && extracted.phone) phoneRaw = extracted.phone;
     if (!email && extracted.email) email = extracted.email;
   }
+  // Last-resort: pull name from summary (e.g. "Mike Sellers reported...")
+  if (!name && summary) name = extractNameFromSummary(summary);
 
   const phone_e164 = normalizePhone(phoneRaw);
   const normalEmail = normalizeEmail(email);
@@ -485,6 +513,7 @@ export async function POST(req: NextRequest) {
     phone_e164,
     need,
     summary: summary ?? null,
+    callbackTime,
     conversationId: conv.conversation_id ?? null,
   }).catch(() => null);
 

@@ -2,14 +2,18 @@
 // /checkout/founding
 //
 // Standalone checkout page for the Founding Plan ($197/mo, locked 12 months).
-// Not gated by SECURITY_GATE_SIGNED flag — this is for direct founder outreach.
-// Calls POST /api/stripe/checkout with plan="founding" to create a Stripe Checkout session.
+// GATED: checkout is disabled in production until SECURITY_GATE_SIGNED = true.
+// In production (live Stripe), shows "Book a call" CTA instead of payment form.
+// In preview (test Stripe), shows full checkout for internal testing.
 //
 // TEST MODE: works against Vercel Preview deployment using test keys.
 // (STRIPE_SECRET_KEY must be a sk_test_* key in the preview env)
 'use client';
 
 import { useState } from 'react';
+
+// Flip to true once security gate is signed AND Trevor explicitly approves live checkout.
+const CHECKOUT_ENABLED = process.env.NODE_ENV !== 'production';
 
 const C = {
   bg: '#07111b',
@@ -183,25 +187,48 @@ export default function FoundingCheckoutPage() {
           </div>
         )}
 
-        <button
-          onClick={() => void handleCheckout()}
-          disabled={loading}
-          style={{
-            width: '100%',
-            background: C.copper,
-            color: C.dark,
-            border: 'none',
-            borderRadius: 12,
-            padding: '16px 0',
-            fontSize: 16,
-            fontWeight: 800,
-            cursor: loading ? 'wait' : 'pointer',
-            opacity: loading ? 0.75 : 1,
-            transition: 'opacity 0.15s',
-          }}
-        >
-          {loading ? 'Redirecting to checkout…' : 'Claim Founding Rate →'}
-        </button>
+        {CHECKOUT_ENABLED ? (
+          <button
+            onClick={() => void handleCheckout()}
+            disabled={loading}
+            style={{
+              width: '100%',
+              background: C.copper,
+              color: C.dark,
+              border: 'none',
+              borderRadius: 12,
+              padding: '16px 0',
+              fontSize: 16,
+              fontWeight: 800,
+              cursor: loading ? 'wait' : 'pointer',
+              opacity: loading ? 0.75 : 1,
+              transition: 'opacity 0.15s',
+            }}
+          >
+            {loading ? 'Redirecting to checkout…' : 'Claim Founding Rate →'}
+          </button>
+        ) : (
+          <a
+            href="https://cal.com/trevorgreen/30min"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: 'block',
+              width: '100%',
+              background: C.copper,
+              color: C.dark,
+              borderRadius: 12,
+              padding: '16px 0',
+              fontSize: 16,
+              fontWeight: 800,
+              textDecoration: 'none',
+              textAlign: 'center',
+              cursor: 'pointer',
+            }}
+          >
+            Book a Setup Call →
+          </a>
+        )}
 
         {/* Fine print */}
         <p style={{ color: C.muted, fontSize: 12, textAlign: 'center', margin: '16px 0 0', lineHeight: 1.6 }}>
