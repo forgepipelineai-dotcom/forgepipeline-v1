@@ -1607,7 +1607,7 @@ function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: Portal
 
   // Lead delivery settings
   const [emailNotif, setEmailNotif] = useState(true);
-  const [smsNotif, setSmsNotif] = useState(true);
+  const [smsNotif, setSmsNotif] = useState(false); // must be opt-in (unchecked by default) — TCPA requirement
   const [quietHoursFrom, setQuietHoursFrom] = useState('22:00');
   const [quietHoursTo, setQuietHoursTo] = useState('07:00');
 
@@ -1769,7 +1769,9 @@ function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: Portal
               />
             </div>
             <div className={s.settingsCheckRow}>
-              <span className={s.settingsCheckLabel}>SMS notifications</span>
+              <span className={s.settingsCheckLabel}>SMS notifications
+                <span style={{ fontSize: 11, color: 'var(--soft)', display: 'block', fontWeight: 400 }}>By checking you agree to receive lead alerts by text</span>
+              </span>
               <input
                 type="checkbox"
                 className={s.checkboxInput}
