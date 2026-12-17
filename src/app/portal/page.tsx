@@ -945,10 +945,14 @@ function HomePage({
   leads,
   stats,
   onLeadClick,
+  notifPermission,
+  onRequestNotif,
 }: {
   leads: Lead[];
   stats: PortalStats | null;
   onLeadClick: (lead: Lead) => void;
+  notifPermission: NotificationPermission;
+  onRequestNotif: () => Promise<void>;
 }) {
   const [selectedDate, setSelectedDate] = useState(new Date());
 
@@ -1008,6 +1012,16 @@ function HomePage({
 
   return (
     <>
+      {/* Lead alerts banner */}
+      {notifPermission === 'default' && (
+        <div style={{ background: 'rgba(249,115,22,0.1)', border: '1px solid rgba(249,115,22,0.2)', borderRadius: 10, padding: '10px 14px', marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: 13, color: 'var(--soft)' }}>🔔 Get notified when leads are waiting</span>
+          <button onClick={onRequestNotif} style={{ background: 'var(--orange)', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+            Turn on alerts
+          </button>
+        </div>
+      )}
+
       {/* Emergency strip */}
       {hasEmergency && (
         <div
@@ -1530,7 +1544,7 @@ function CalendarPage({
 
 // ─── Account Page ─────────────────────────────────────────────────────────────
 
-function AccountPage({ stats }: { stats: PortalStats | null }) {
+function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: PortalStats | null; notifPermission: NotificationPermission; onRequestNotif: () => Promise<void> }) {
   const [showBilling, setShowBilling] = useState(false);
   const [showTara, setShowTara] = useState(false);
   const [showDelivery, setShowDelivery] = useState(false);
@@ -1754,6 +1768,23 @@ function AccountPage({ stats }: { stats: PortalStats | null }) {
         )}
       </div>
 
+      {/* Lead alerts */}
+      {notifPermission !== 'granted' && (
+        <div style={{ background: 'var(--card)', borderRadius: 14, padding: '14px 16px', marginBottom: 12 }}>
+          <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 8 }}>Lead Alerts</div>
+          {notifPermission === 'denied' ? (
+            <p style={{ fontSize: 12, color: 'var(--soft)', margin: 0 }}>Notifications are blocked in your browser settings. Enable them to receive push alerts.</p>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 13, color: 'var(--soft)' }}>🔔 Get notified when leads are waiting</span>
+              <button onClick={onRequestNotif} style={{ background: 'var(--orange)', border: 'none', color: 'white', borderRadius: 8, padding: '6px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+                Turn on alerts
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Help link */}
       <a className={s.helpLink} href="/dashboard/help">
         <ExternalLinkIcon />
@@ -1829,12 +1860,22 @@ export default function PortalPage() {
     }
   }, []);
 
-  // Request notification permission on first visit
+  // notifPermission: track current notification permission state
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>('default');
+
   useEffect(() => {
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      setNotifPermission(Notification.permission);
     }
   }, []);
+
+  async function requestNotifPermission() {
+    const perm = await Notification.requestPermission();
+    setNotifPermission(perm);
+    if (perm === 'granted') {
+      await registerPushSubscription();
+    }
+  }
 
   // Periodic check for stale NEEDS_CALLBACK leads (> 15 min)
   useEffect(() => {
@@ -2030,6 +2071,8 @@ export default function PortalPage() {
                 leads={leads}
                 stats={stats}
                 onLeadClick={handleLeadClick}
+                notifPermission={notifPermission}
+                onRequestNotif={requestNotifPermission}
               />
             )}
             {root === 'leads' && (
@@ -2038,7 +2081,7 @@ export default function PortalPage() {
             {root === 'calendar' && (
               <CalendarPage leads={leads} onLeadClick={handleLeadClick} />
             )}
-            {root === 'profile' && <AccountPage stats={stats} />}
+            {root === 'profile' && <AccountPage stats={stats} notifPermission={notifPermission} onRequestNotif={requestNotifPermission} />}
           </>
         )}
       </main>

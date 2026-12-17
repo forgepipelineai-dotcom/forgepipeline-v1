@@ -41,7 +41,7 @@ export async function registerPushSubscription(): Promise<boolean> {
     }
 
     // Save subscription to backend
-    await fetch('/api/portal/push/subscribe', {
+    await fetch('/api/portal/push-subscription', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(subscription.toJSON()),
