@@ -1595,6 +1595,8 @@ function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: Portal
   const [showBilling, setShowBilling] = useState(false);
   const [showTara, setShowTara] = useState(false);
   const [showDelivery, setShowDelivery] = useState(false);
+  const [acctToast, setAcctToast] = useState('');
+  function showToast(msg: string) { setAcctToast(msg); setTimeout(() => setAcctToast(''), 3000); }
 
   // Tara settings local state
   const [greeting, setGreeting] = useState(
