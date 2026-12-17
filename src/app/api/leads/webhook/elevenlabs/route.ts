@@ -7,9 +7,33 @@
 // Also: sends owner lead-alert SMS to Trevor within 60s of call end.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createHmac } from 'crypto';
-import { Pool } from 'pg';
-import { prisma } from '@/lib/db/client';
+import { createHmac, randomBytes } from 'crypto';
+
+// ─── Supabase HTTP client (REST API over HTTPS, no direct DB connection needed) ───
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+
+function supabaseHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    'apikey': SUPABASE_SERVICE_KEY,
+    'Authorization': `Bearer ${SUPABASE_SERVICE_KEY}`,
+    'Prefer': 'return=representation',
+  };
+}
+
+async function supaGet(path: string): Promise<Response> {
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: supabaseHeaders() });
+}
+
+async function supaPost(path: string, body: unknown, prefer?: string): Promise<Response> {
+  const headers: Record<string, string> = { ...supabaseHeaders(), 'Prefer': prefer ?? 'return=representation' };
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+}
+
+async function supaPatch(path: string, body: unknown): Promise<Response> {
+  return fetch(`${SUPABASE_URL}/rest/v1/${path}`, { method: 'PATCH', headers: { ...supabaseHeaders(), 'Prefer': 'return=representation' }, body: JSON.stringify(body) });
+}
 
 // ─── Owner SMS alert ─────────────────────────────────────────────────────────
 const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
@@ -65,7 +89,6 @@ async function sendOwnerAlert(params: {
   }
 }
 
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 // ─── Types (ElevenLabs post-call webhook schema) ──────────────────────────────
 
@@ -180,10 +203,7 @@ function redactPII(text: string | null | undefined): string | null | undefined {
     .replace(/(?:policy|claim|member)[^\d]*\b([A-Z0-9]{6,16})\b/gi, (m, n) => m.replace(n, '[POLICY REDACTED]'));
 }
 
-// ─── Upsert using actual production schema ────────────────────────────────────
-// Schema: leads.phone (not phone_e164), source=LeadSource enum, status=LeadStatus enum
-// organizationId is required; orgId is passed in from agent lookup.
-
+// ─── Upsert lead via Supabase REST API (HTTPS — no direct DB connection) ────────
 async function upsertLead(data: {
   organizationId: string;
   name?: string | null;
@@ -192,57 +212,60 @@ async function upsertLead(data: {
   need?: string | null;       // stored in 'jobDescription' column
   notes?: string | null;
 }): Promise<string | null> {
-  const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    // Try to find existing lead by phone or email within the org
     let leadId: string | null = null;
-
-    // Match by phone within the same org first, then email
     if (data.phone_e164) {
-      const r = await client.query(
-        'SELECT id FROM leads WHERE phone = $1 AND "organizationId" = $2 LIMIT 1',
-        [data.phone_e164, data.organizationId]
-      );
-      if (r.rows.length > 0) leadId = r.rows[0].id;
+      const r = await supaGet(`leads?phone=eq.${encodeURIComponent(data.phone_e164)}&organizationId=eq.${data.organizationId}&select=id&limit=1`);
+      if (r.ok) {
+        const rows = await r.json() as Array<{ id: string }>;
+        if (rows.length > 0) leadId = rows[0].id;
+      }
     }
     if (!leadId && data.email) {
-      const r = await client.query(
-        'SELECT id FROM leads WHERE lower(email) = $1 AND "organizationId" = $2 LIMIT 1',
-        [data.email, data.organizationId]
-      );
-      if (r.rows.length > 0) leadId = r.rows[0].id;
+      const r = await supaGet(`leads?email=eq.${encodeURIComponent(data.email.toLowerCase())}&organizationId=eq.${data.organizationId}&select=id&limit=1`);
+      if (r.ok) {
+        const rows = await r.json() as Array<{ id: string }>;
+        if (rows.length > 0) leadId = rows[0].id;
+      }
     }
 
     if (leadId) {
-      await client.query(
-        `UPDATE leads SET
-           "updatedAt"      = NOW(),
-           name             = COALESCE(NULLIF(name, ''),               $2),
-           phone            = COALESCE(NULLIF(phone, ''),              $3),
-           email            = COALESCE(NULLIF(email, ''),             $4),
-           "jobDescription" = COALESCE(NULLIF("jobDescription", ''),  $5),
-           notes            = COALESCE(NULLIF(notes, ''),             $6)
-         WHERE id = $1`,
-        [leadId, data.name || null, data.phone_e164 || null, data.email || null, data.need || null, data.notes || null]
-      );
+      // Patch existing — only fill blank fields
+      const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      if (data.name) patch.name = data.name;
+      if (data.phone_e164) patch.phone = data.phone_e164;
+      if (data.email) patch.email = data.email;
+      if (data.need) patch.jobDescription = data.need;
+      if (data.notes) patch.notes = data.notes;
+      await supaPatch(`leads?id=eq.${leadId}`, patch);
+      return leadId;
     } else {
-      const r = await client.query(
-        `INSERT INTO leads ("organizationId", source, name, phone, email, "jobDescription", notes, status)
-         VALUES ($1, 'INBOUND_CALL', $2, $3, $4, $5, $6, 'NEW')
-         RETURNING id`,
-        [data.organizationId, data.name || null, data.phone_e164 || null, data.email || null, data.need || null, data.notes || null]
-      );
-      leadId = r.rows[0].id;
+      // Generate a CUID2-compatible ID (c + 24 hex chars = 25 chars total)
+      const newId = 'c' + randomBytes(12).toString('hex');
+      const insert = {
+        id: newId,
+        organizationId: data.organizationId,
+        source: 'INBOUND_CALL',
+        status: 'NEW',
+        name: data.name || null,
+        phone: data.phone_e164 || null,
+        email: data.email || null,
+        jobDescription: data.need || null,
+        notes: data.notes || null,
+      };
+      const r = await supaPost('leads', insert, 'return=representation');
+      if (r.ok) {
+        const rows = await r.json() as Array<{ id: string }>;
+        return rows[0]?.id ?? newId;
+      }
+      const errText = await r.text();
+      console.error('[elevenlabs webhook] insert error:', r.status, errText);
+      return null;
     }
-
-    await client.query('COMMIT');
-    return leadId;
   } catch (err) {
-    await client.query('ROLLBACK');
     console.error('[elevenlabs webhook] upsert error:', err);
     return null;
-  } finally {
-    client.release();
   }
 }
 
@@ -397,15 +420,17 @@ export async function POST(req: NextRequest) {
   const redactedNeed = redactPII(need);
   const notes = redactedSummary ? `ElevenLabs summary: ${redactedSummary}` : null;
 
-  // Look up org by EL agent ID (required for lead + call_logs insert)
+  // Look up org by EL agent ID via Supabase REST API (HTTPS)
   const agentId = conv.agent_id ?? '';
   let orgId: string | null = null;
   try {
-    const orgRow = await prisma.organization.findFirst({
-      where: { elevenLabsAgentId: agentId },
-      select: { id: true },
-    });
-    orgId = orgRow?.id ?? null;
+    const orgRes = await supaGet(`organizations?elevenLabsAgentId=eq.${encodeURIComponent(agentId)}&select=id&limit=1`);
+    if (orgRes.ok) {
+      const orgRows = await orgRes.json() as Array<{ id: string }>;
+      orgId = orgRows[0]?.id ?? null;
+    } else {
+      console.error('[elevenlabs webhook] org lookup HTTP error:', orgRes.status, await orgRes.text());
+    }
   } catch (err) {
     console.error('[elevenlabs webhook] org lookup error:', err);
   }
@@ -424,35 +449,31 @@ export async function POST(req: NextRequest) {
     notes,
   });
 
-  // Write call_logs record (callsAnswered metric)
-  if (agentId && conv.conversation_id) {
+  // Write call_logs record via Supabase REST API (non-fatal)
+  if (agentId && conv.conversation_id && orgId) {
     try {
-      const org = { id: orgId };
-      if (org) {
-        const callerPhone = phone_e164 ?? 'unknown';
-        const durationSecs = typeof conv.call_duration_secs === 'number' ? Math.round(conv.call_duration_secs) : 0;
-        const transcriptText = (conv.transcript ?? [])
-          .map(t => `${t.role === 'agent' ? 'Tara' : 'Caller'}: ${t.message}`)
-          .join('\n');
-        await prisma.callLog.upsert({
-          where: { twilioCallSid: conv.conversation_id }, // repurposed field — unique EL conv ID
-          update: { duration: durationSecs },
-          create: {
-            organizationId: org.id,
-            leadId: leadId ?? undefined,
-            twilioCallSid: conv.conversation_id,
-            from: callerPhone,
-            to: agentId,
-            direction: 'inbound',
-            status: 'answered',
-            duration: durationSecs,
-            transcription: redactPII(transcriptText) ?? undefined,
-            occurredAt: conv.metadata?.start_time_unix_secs
-              ? new Date(Number(conv.metadata.start_time_unix_secs) * 1000)
-              : new Date(),
-          },
-        });
-      }
+      const callerPhone = phone_e164 ?? 'unknown';
+      const durationSecs = typeof conv.call_duration_secs === 'number' ? Math.round(conv.call_duration_secs) : 0;
+      const transcriptText = (conv.transcript ?? [])
+        .map(t => `${t.role === 'agent' ? 'Tara' : 'Caller'}: ${t.message}`)
+        .join('\n');
+      const occurredAt = conv.metadata?.start_time_unix_secs
+        ? new Date(Number(conv.metadata.start_time_unix_secs) * 1000)
+        : new Date();
+      await supaPost('call_logs', {
+        organizationId: orgId,
+        leadId: leadId ?? null,
+        twilioCallSid: conv.conversation_id,
+        from: callerPhone,
+        to: agentId,
+        direction: 'inbound',
+        status: 'answered',
+        duration: durationSecs,
+        transcription: redactPII(transcriptText) ?? null,
+        occurredAt: occurredAt.toISOString(),
+      }, 'resolution=ignore-duplicates,return=minimal').catch(err => {
+        console.error('[elevenlabs webhook] call_logs write error (non-fatal):', err);
+      });
     } catch (err) {
       console.error('[elevenlabs webhook] call_logs write error (non-fatal):', err);
     }
@@ -467,15 +488,15 @@ export async function POST(req: NextRequest) {
     conversationId: conv.conversation_id ?? null,
   }).catch(() => null);
 
+  // Log lead event (non-fatal fire-and-forget)
   if (leadId) {
-    try {
-      await pool.query(
-        'INSERT INTO lead_events (lead_id, source, raw) VALUES ($1, $2, $3)',
-        [leadId, 'elevenlabs_webhook', JSON.stringify({ ...body, _owner_sms_sid: smsSid })]
-      );
-    } catch (err) {
+    supaPost('lead_events', {
+      lead_id: leadId,
+      source: 'elevenlabs_webhook',
+      raw: { ...body, _owner_sms_sid: smsSid },
+    }, 'return=minimal').catch(err => {
       console.error('[elevenlabs webhook] logEvent error (non-fatal):', err);
-    }
+    });
   }
 
   return NextResponse.json({ ok: true, lead_id: leadId, owner_sms_sid: smsSid });
