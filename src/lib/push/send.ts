@@ -23,6 +23,7 @@ export async function sendPushToOrg(
   orgId: string,
   notification: { title: string; body: string; url?: string }
 ): Promise<void> {
+  ensureVapid();
   const result = await pool.query(
     `SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE "organizationId" = $1`,
     [orgId]

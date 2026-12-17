@@ -1770,7 +1770,13 @@ function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: Portal
             </div>
             <div className={s.settingsCheckRow}>
               <span className={s.settingsCheckLabel}>SMS notifications
-                <span style={{ fontSize: 11, color: 'var(--soft)', display: 'block', fontWeight: 400 }}>By checking you agree to receive lead alerts by text</span>
+                <span style={{ fontSize: 11, color: 'var(--soft)', display: 'block', fontWeight: 400, lineHeight: 1.4 }}>
+                  Text me lead alerts from ForgePipeline AI. Message frequency varies. Msg &amp; data rates may apply.
+                  Reply STOP to opt out, HELP for help.{' '}
+                  <a href="/sms-terms" target="_blank" rel="noopener" style={{ color: 'var(--orange)' }}>SMS Terms</a>
+                  {' '}&amp;{' '}
+                  <a href="/privacy-policy" target="_blank" rel="noopener" style={{ color: 'var(--orange)' }}>Privacy Policy</a>.
+                </span>
               </span>
               <input
                 type="checkbox"
@@ -1812,7 +1818,24 @@ function AccountPage({ stats, notifPermission, onRequestNotif }: { stats: Portal
                 />
               </div>
             </div>
-            <button className={s.saveBtn}>Save Delivery Settings</button>
+            <button
+              className={s.saveBtn}
+              onClick={async () => {
+                try {
+                  const res = await fetch('/api/settings/sms-consent', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ optIn: smsNotif }),
+                  });
+                  if (!res.ok) throw new Error('save failed');
+                  showToast('Delivery settings saved.');
+                } catch {
+                  showToast('Failed to save delivery settings.');
+                }
+              }}
+            >
+              Save Delivery Settings
+            </button>
           </div>
         )}
       </div>
