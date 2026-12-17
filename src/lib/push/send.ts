@@ -1,6 +1,6 @@
 // ForgePipeline AI — Server-side push notification sender
 
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { Pool } from 'pg';
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
