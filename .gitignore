@@ -16,7 +16,6 @@ build/
 .env.production.local
 
 # Prisma
-prisma/migrations/
 
 # Debug logs
 npm-debug.log*
