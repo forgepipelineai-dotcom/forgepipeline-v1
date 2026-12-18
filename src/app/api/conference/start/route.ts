@@ -89,13 +89,16 @@ export async function POST(req: NextRequest) {
     }).catch(err => console.error('[conference] caller leg redirect failed:', err));
   }
 
-  // ── Step 2: Dial Trevor's cell to join the same conference ──
-  const trevorTwiML = `<Response><Dial><Conference beep="false" startConferenceOnEnter="true" endConferenceOnExit="true">${conferenceName}</Conference></Dial></Response>`;
+  // ── Step 2: Dial Trevor's cell with press-1 whisper ──
+  // The whisper URL plays a message and requires Trevor to press 1.
+  // Voicemail will time out the Gather and hang up — never joins the conference.
+  const whisperUrl = `https://app.forgepipelineai.com/api/conference/whisper?conf=${encodeURIComponent(conferenceName)}`;
   const outboundCall = await twilioPost('Calls.json', {
     To: TREVOR_CELL,
     From: CONFERENCE_FROM,
-    Twiml: trevorTwiML,
-    Timeout: '20', // ring for 20 seconds
+    Url: whisperUrl,
+    Method: 'GET',
+    Timeout: '20', // ring for 20 seconds before whisper plays
     StatusCallback: `https://app.forgepipelineai.com/api/conference/status?conf=${encodeURIComponent(conferenceName)}&conv=${encodeURIComponent(conversation_id ?? '')}`,
     StatusCallbackEvent: 'completed',
     StatusCallbackMethod: 'POST',
