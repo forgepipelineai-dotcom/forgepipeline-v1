@@ -20,6 +20,12 @@ interface OrgSettings {
   elevenLabsAgentId: string | null;
 }
 
+interface AlertSettings {
+  ownerAlertPhone: string | null;
+  smsAlertOptIn: boolean;
+  smsAlertOptInAt: string | null;
+}
+
 interface KnowledgeItem {
   id: string;
   type: string;
@@ -114,6 +120,12 @@ export default function SettingsPage() {
   const [addingKb, setAddingKb] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
+  const [alertSettings, setAlertSettings] = useState<AlertSettings>({ ownerAlertPhone: null, smsAlertOptIn: false, smsAlertOptInAt: null });
+  const [alertPhone, setAlertPhone] = useState('');
+  const [alertOptIn, setAlertOptIn] = useState(false);
+  const [savingAlert, setSavingAlert] = useState(false);
+  const [savedAlert, setSavedAlert] = useState(false);
+  const [alertError, setAlertError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -126,6 +138,14 @@ export default function SettingsPage() {
         const data = (await res.json()) as { org: OrgSettings; knowledgeItems: KnowledgeItem[] };
         setSettings(data.org);
         setKnowledge(data.knowledgeItems);
+        // Load alert settings
+        const alertRes = await fetch('/api/settings/alert');
+        if (alertRes.ok) {
+          const alertData = (await alertRes.json()) as AlertSettings;
+          setAlertSettings(alertData);
+          setAlertPhone(alertData.ownerAlertPhone ?? '');
+          setAlertOptIn(alertData.smsAlertOptIn);
+        }
       } catch {
         // silent
       } finally {
@@ -168,6 +188,32 @@ export default function SettingsPage() {
       setTaraLive(!live);
     } finally {
       setTogglingTara(false);
+    }
+  }
+
+  async function handleAlertSave() {
+    setSavingAlert(true);
+    setSavedAlert(false);
+    setAlertError(null);
+    try {
+      const res = await fetch('/api/settings/alert', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ownerAlertPhone: alertPhone || null, smsAlertOptIn: alertOptIn }),
+      });
+      if (!res.ok) {
+        const err = (await res.json()) as { error?: string };
+        setAlertError(err.error ?? 'Save failed');
+        return;
+      }
+      const data = (await res.json()) as AlertSettings;
+      setAlertSettings(data);
+      setSavedAlert(true);
+      setTimeout(() => setSavedAlert(false), 3000);
+    } catch {
+      setAlertError('Network error — try again');
+    } finally {
+      setSavingAlert(false);
     }
   }
 
@@ -334,6 +380,61 @@ export default function SettingsPage() {
           </div>
         </div>
       </form>
+
+      {/* Lead Alert Number */}
+      <div
+        style={{
+          background: C.surface,
+          border: `1px solid ${C.border}`,
+          borderRadius: 16,
+          padding: isMobile ? '20px 16px' : '24px 28px',
+        }}
+      >
+        <h2 style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700 }}>Lead Alert Number</h2>
+        <p style={{ color: C.muted, fontSize: 13, margin: '0 0 20px' }}>
+          When Tara completes a call, we&apos;ll text you the lead details. Enter your E.164 number and opt in below.
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, maxWidth: 480 }}>
+          <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <span style={{ fontSize: 12, color: C.muted, fontWeight: 500 }}>Alert Phone Number (E.164)</span>
+            <input
+              type="tel"
+              placeholder="+14041234567"
+              value={alertPhone}
+              onChange={(e) => setAlertPhone(e.target.value)}
+              style={inputStyle()}
+            />
+            <span style={{ fontSize: 11, color: C.muted }}>Format: +1 followed by 10 digits, e.g. +14041234567</span>
+          </label>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer' }}>
+            <ToggleSwitch checked={alertOptIn} onChange={setAlertOptIn} />
+            <div>
+              <span style={{ fontSize: 14, fontWeight: 500, color: C.text }}>Receive SMS alerts for new leads</span>
+              {alertSettings.smsAlertOptInAt && (
+                <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
+                  Opted in {new Date(alertSettings.smsAlertOptInAt).toLocaleDateString()}
+                </div>
+              )}
+            </div>
+          </label>
+          {alertError && <span style={{ color: '#EF4444', fontSize: 13 }}>{alertError}</span>}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <button
+              type="button"
+              onClick={() => void handleAlertSave()}
+              disabled={savingAlert}
+              style={{
+                background: C.copper, color: '#0B0D10', border: 'none', borderRadius: 10,
+                padding: '11px 24px', fontSize: 14, fontWeight: 700, cursor: 'pointer',
+                opacity: savingAlert ? 0.7 : 1,
+              }}
+            >
+              {savingAlert ? 'Saving...' : 'Save Alert Settings'}
+            </button>
+            {savedAlert && <span style={{ color: C.green, fontSize: 13, fontWeight: 600 }}>✓ Saved</span>}
+          </div>
+        </div>
+      </div>
 
       {/* Knowledge base */}
       <div

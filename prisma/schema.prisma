@@ -58,6 +58,11 @@ model Organization {
   smsConsentText       String? // exact text shown at opt-in
   smsConsentVersion    String? // e.g. "v1.0"
 
+  // Per-org lead alert phone + SMS opt-in (security gate)
+  ownerAlertPhone   String?   // E.164, nullable — lead alert number
+  smsAlertOptIn     Boolean   @default(false) // must be true to receive SMS alerts
+  smsAlertOptInAt   DateTime? // when they opted in
+
   // Settings
   aiPersona     String? // Custom AI persona name
   responseDelay Int     @default(30) // seconds before AI responds

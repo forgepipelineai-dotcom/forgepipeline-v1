@@ -38,7 +38,10 @@ async function supaPatch(path: string, body: unknown): Promise<Response> {
 // ─── Owner SMS alert ─────────────────────────────────────────────────────────
 const TWILIO_SID = process.env.TWILIO_ACCOUNT_SID;
 const TWILIO_TOKEN = process.env.TWILIO_AUTH_TOKEN;
-const OWNER_PHONE = '+14043886888'; // Trevor
+// Trevor fallback — ONLY used when no per-org ownerAlertPhone + smsAlertOptIn is set
+// and only for Trevor's own org (security gate: never leak to other orgs).
+const TREVOR_FALLBACK_PHONE = '+14043886888';
+const TREVOR_ORG_ID = 'cmxoefb6a0001rvb3xfs85qgo';
 // Use the Low Volume messaging service (VERIFIED campaign CEBF8VI) for owner alerts
 const ALERT_FROM_SERVICE = 'MGe64a80f6397a71a1ecd155b107e80ff2';
 
@@ -65,9 +68,10 @@ async function sendOwnerAlert(params: {
   summary: string | null;
   callbackTime?: string | null;
   conversationId: string | null;
+  targetPhone: string; // resolved per-org alert phone (or Trevor fallback)
 }): Promise<string | null> {
   if (!TWILIO_SID || !TWILIO_TOKEN) return null;
-  const { name, phone_e164, need, summary, callbackTime } = params;
+  const { name, phone_e164, need, summary, callbackTime, targetPhone } = params;
 
   const displayName = name || extractNameFromSummary(summary) || 'Caller';
   const displayPhone = phone_e164
@@ -88,7 +92,7 @@ async function sendOwnerAlert(params: {
 
   const body = [line1, line2, line3, line4].join('\n');
   const encoded = new URLSearchParams({
-    To: OWNER_PHONE,
+    To: targetPhone,
     MessagingServiceSid: ALERT_FROM_SERVICE,
     Body: body,
   });
@@ -507,15 +511,48 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Resolve per-org alert phone (security gate: 2026-12-18)
+  // If the org has ownerAlertPhone + smsAlertOptIn, use that.
+  // Otherwise fall back to Trevor's number ONLY for Trevor's own org.
+  let alertTargetPhone: string | null = null;
+  if (orgId) {
+    try {
+      const orgRes = await supaGet(
+        `organizations?id=eq.${encodeURIComponent(orgId)}&select=ownerAlertPhone,smsAlertOptIn&limit=1`
+      );
+      if (orgRes.ok) {
+        const orgRows = await orgRes.json() as Array<{ ownerAlertPhone: string | null; smsAlertOptIn: boolean }>;
+        const orgAlert = orgRows[0];
+        if (orgAlert?.ownerAlertPhone && orgAlert.smsAlertOptIn) {
+          alertTargetPhone = orgAlert.ownerAlertPhone;
+        } else if (orgId === TREVOR_ORG_ID) {
+          // Trevor fallback: only for Trevor's own org
+          alertTargetPhone = TREVOR_FALLBACK_PHONE;
+        }
+        console.log(`[owner SMS] org=${orgId} alertPhone=${alertTargetPhone} optIn=${orgAlert?.smsAlertOptIn}`);
+      }
+    } catch (err) {
+      console.error('[owner SMS] org alert phone lookup error (non-fatal):', err);
+      // Fall back to Trevor only if this is Trevor's org
+      if (orgId === TREVOR_ORG_ID) alertTargetPhone = TREVOR_FALLBACK_PHONE;
+    }
+  }
+
   // Fire-and-forget owner SMS alert (non-fatal)
-  const smsSid = await sendOwnerAlert({
-    name,
-    phone_e164,
-    need,
-    summary: summary ?? null,
-    callbackTime,
-    conversationId: conv.conversation_id ?? null,
-  }).catch(() => null);
+  let smsSid: string | null = null;
+  if (alertTargetPhone) {
+    smsSid = await sendOwnerAlert({
+      name,
+      phone_e164,
+      need,
+      summary: summary ?? null,
+      callbackTime,
+      conversationId: conv.conversation_id ?? null,
+      targetPhone: alertTargetPhone,
+    }).catch(() => null);
+  } else {
+    console.log(`[owner SMS] skipped — no alert phone configured for org=${orgId}`);
+  }
 
   // Log lead event (non-fatal fire-and-forget)
   if (leadId) {

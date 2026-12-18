@@ -1,0 +1,18 @@
+Subject: Last note — {{Company Name}}
+
+{{First Name}},
+
+I've sent a couple of notes. I'll keep this one short.
+
+If you're not missing calls and you have coverage handled, this isn't for you and I won't reach out again.
+
+If you do want to see what ForgePipeline does, the demo takes 90 seconds.
+
+Tara answers ForgePipeline's own phone. Hear her for yourself: (470) 934-3444
+
+— Trevor Green
+ForgePipeline AI | 404-388-6888
+ForgePipeline LLC, 300 Peachtree St NE, Ste CS2 #3601, Atlanta, GA 30308
+
+---
+To unsubscribe: {{unsubscribe_link}} or reply "unsubscribe."

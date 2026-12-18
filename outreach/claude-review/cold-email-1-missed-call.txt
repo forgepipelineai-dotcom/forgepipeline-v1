@@ -1,0 +1,21 @@
+Subject: {{First Name}}, what happens when a customer calls and nobody answers?
+
+{{First Name}},
+
+When a homeowner calls your company and no one picks up, what happens?
+
+Most of the time they call the next roofer on Google Maps. That job is gone.
+
+I built ForgePipeline for contractors in metro Atlanta. When a call comes in that your team can't answer, our AI picks it up, qualifies the lead, and sends you the details by text — right after the call.
+
+Curious what it sounds like?
+
+Tara answers ForgePipeline's own phone. Hear her for yourself: (470) 934-3444
+
+— Trevor Green
+ForgePipeline AI | 404-388-6888
+ForgePipeline LLC, 300 Peachtree St NE, Ste CS2 #3601, Atlanta, GA 30308
+
+---
+You're receiving this because {{Company Name}} operates in metro Atlanta.
+To stop receiving these emails: {{unsubscribe_link}} or reply "unsubscribe."
