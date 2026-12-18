@@ -83,9 +83,10 @@ model Organization {
   analytics        AnalyticsEvent[]
   webhooks         WebhookEndpoint[]
   callbackAttempts CallbackAttempt[]
-  apiKeys        ApiKey[]
-  integrations   Integration[]
-  knowledgeItems KnowledgeItem[]
+  apiKeys          ApiKey[]
+  integrations     Integration[]
+  knowledgeItems   KnowledgeItem[]
+  approvalRequests ApprovalRequest[]
 
   @@map("organizations")
 }
@@ -626,6 +627,50 @@ enum KnowledgeItemStatus {
   DRAFT
   APPROVED
   RETIRED
+}
+
+// ─────────────────────────────────────────────
+// APPROVAL REQUESTS
+// Owner one-tap Approve/Deny for discounts, refunds, outbound.
+// Security Gate: Dec 21
+// ─────────────────────────────────────────────
+
+enum ApprovalKind {
+  DISCOUNT
+  REFUND
+  OUTBOUND
+  PRICE_EXCEPTION
+  OTHER
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  DENIED
+  EXPIRED
+}
+
+model ApprovalRequest {
+  id             String         @id @default(cuid())
+  organizationId String
+  kind           ApprovalKind
+  description    String         // human-readable, written by Tara
+  amount         Float?         // dollar amount if relevant
+  phone          String?        // E.164 — for OUTBOUND requests
+  callId         String?        // linked CallLog id if applicable
+  status         ApprovalStatus @default(PENDING)
+  metadata       Json?          // any extra context from Tara
+  expiresAt      DateTime?      // auto-expire if owner doesn't act
+  decidedAt      DateTime?
+  decidedBy      String?        // userId of owner who decided
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([organizationId, createdAt])
+  @@map("approval_requests")
 }
 
 // Durable idempotency store for inbound webhooks.
