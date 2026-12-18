@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
+import { Prisma } from '@prisma/client';
 import type { ApprovalKind } from '@prisma/client';
 
 function isServiceAuth(request: NextRequest): boolean {
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
       amount: body.amount ?? null,
       phone: body.phone ?? null,
       callId: body.call_id ?? null,
-      metadata: body.metadata ?? null,
+      metadata: body.metadata !== undefined ? (body.metadata as Prisma.InputJsonValue) : Prisma.DbNull,
       expiresAt,
     },
   });
