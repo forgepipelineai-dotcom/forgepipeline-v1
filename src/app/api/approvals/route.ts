@@ -10,13 +10,29 @@ import { requireOrg } from '@/lib/auth/requireOrg';
 import { Prisma } from '@prisma/client';
 import type { ApprovalKind } from '@prisma/client';
 
+// EL tool shared secret — same as other EL webhook tools in this workspace
+const EL_TOOL_SECRET = 'forgepipeline-hook-2026';
+
 function isServiceAuth(request: NextRequest): boolean {
   const auth = request.headers.get('authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (!token) return false;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
   const m1Token = process.env.M1_SERVICE_TOKEN ?? '';
-  return (serviceKey.length > 0 && token === serviceKey) || (m1Token.length > 0 && token === m1Token);
+  return (
+    (serviceKey.length > 0 && token === serviceKey) ||
+    (m1Token.length > 0 && token === m1Token) ||
+    token === EL_TOOL_SECRET
+  );
+}
+
+// Resolve org by EL agent ID (for tool calls that don't know org_id)
+async function resolveOrgByAgent(agentId: string): Promise<string | null> {
+  const org = await prisma.organization.findFirst({
+    where: { elevenLabsAgentId: agentId },
+    select: { id: true },
+  });
+  return org?.id ?? null;
 }
 
 // ── GET — list approvals for authenticated org ──────────────────────────────
@@ -54,7 +70,8 @@ export async function POST(request: NextRequest) {
   }
 
   let body: {
-    org_id: string;
+    org_id?: string;
+    agent_id?: string;  // EL tool sends this; server resolves org
     kind: string;
     description: string;
     amount?: number;
@@ -70,10 +87,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
   }
 
-  const { org_id, kind, description } = body;
+  const { kind, description } = body;
+  let { org_id } = body;
+
+  // Resolve org from agent_id if org_id not provided (EL tool path)
+  if (!org_id && body.agent_id) {
+    org_id = await resolveOrgByAgent(body.agent_id).catch(() => undefined) ?? undefined;
+  }
 
   if (!org_id || !kind || !description) {
-    return NextResponse.json({ error: 'org_id, kind, and description are required' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Provide org_id or agent_id, plus kind and description' },
+      { status: 400 }
+    );
   }
 
   const validKinds: ApprovalKind[] = ['DISCOUNT', 'REFUND', 'OUTBOUND', 'PRICE_EXCEPTION', 'OTHER'];
