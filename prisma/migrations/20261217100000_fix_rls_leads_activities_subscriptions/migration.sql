@@ -7,6 +7,7 @@
 ALTER TABLE leads ENABLE ROW LEVEL SECURITY;
 ALTER TABLE leads FORCE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "leads_org_isolation" ON leads;
 CREATE POLICY "leads_org_isolation" ON leads
   USING (
     auth.role() = 'service_role'
@@ -17,6 +18,7 @@ CREATE POLICY "leads_org_isolation" ON leads
   );
 
 -- lead_activities: org isolation via leadId chain
+DROP POLICY IF EXISTS "lead_activities_org_isolation" ON lead_activities;
 CREATE POLICY "lead_activities_org_isolation" ON lead_activities
   USING (
     auth.role() = 'service_role'
@@ -30,5 +32,6 @@ CREATE POLICY "lead_activities_org_isolation" ON lead_activities
   );
 
 -- subscriptions: service_role only (no org column; linked via stripe_customer_id)
+DROP POLICY IF EXISTS "subscriptions_service_role" ON subscriptions;
 CREATE POLICY "subscriptions_service_role" ON subscriptions
   USING (auth.role() = 'service_role');
