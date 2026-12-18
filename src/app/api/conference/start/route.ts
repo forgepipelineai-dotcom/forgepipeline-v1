@@ -116,21 +116,50 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Poll for Trevor's call status (up to 25 seconds)
+  // Poll the Twilio Conference participants endpoint.
+  // Only return "connected" if Trevor's SID actually appears as a conference participant
+  // (meaning he heard the whisper and pressed 1). "in-progress" alone is NOT sufficient —
+  // the whisper plays while the call is in-progress, and voicemail triggers the same state.
   const trevorSid = outboundCall.sid as string;
-  let trevorStatus = outboundCall.status as string;
-  const deadline = Date.now() + 25_000;
+  const deadline = Date.now() + 28_000; // whisper timeout=12s + ring=20s + buffer
+  let trevorJoined = false;
 
-  while (Date.now() < deadline && !['in-progress', 'completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(trevorStatus)) {
-    await new Promise(r => setTimeout(r, 2000));
-    const statusCheck = await fetch(
+  while (Date.now() < deadline) {
+    await new Promise(r => setTimeout(r, 2500));
+
+    // Check if Trevor's call ended without joining (voicemail/no-press scenario)
+    const callCheck = await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Calls/${trevorSid}.json`,
       { headers: { 'Authorization': twilioAuth() } }
-    ).then(r => r.json()).catch(() => ({ status: 'unknown' }));
-    trevorStatus = (statusCheck as { status: string }).status;
+    ).then(r => r.json()).catch(() => ({ status: 'unknown' })) as { status: string };
+
+    if (['completed', 'busy', 'no-answer', 'failed', 'canceled'].includes(callCheck.status)) {
+      // Call ended without joining — voicemail or no-press
+      break;
+    }
+
+    // Check if Trevor is an actual participant in the conference
+    const participants = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Conferences.json?FriendlyName=${encodeURIComponent(conferenceName)}&Status=in-progress`,
+      { headers: { 'Authorization': twilioAuth() } }
+    ).then(r => r.json()).catch(() => ({ conferences: [] })) as { conferences: Array<{ sid: string }> };
+
+    if (participants.conferences.length > 0) {
+      const confSid = participants.conferences[0].sid;
+      const confParticipants = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${TWILIO_SID}/Conferences/${confSid}/Participants.json`,
+        { headers: { 'Authorization': twilioAuth() } }
+      ).then(r => r.json()).catch(() => ({ participants: [] })) as { participants: Array<{ call_sid: string }> };
+
+      // Trevor has joined if his call SID appears in the participant list
+      if (confParticipants.participants.some(p => p.call_sid === trevorSid)) {
+        trevorJoined = true;
+        break;
+      }
+    }
   }
 
-  if (trevorStatus === 'in-progress') {
+  if (trevorJoined) {
     return NextResponse.json({
       status: 'connected',
       message: 'Trevor is on the line.',
