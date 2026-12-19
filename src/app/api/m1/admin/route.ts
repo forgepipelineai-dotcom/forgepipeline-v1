@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
 import { prisma } from '@/lib/db/client';
+import { writeAuditLog } from '@/lib/audit/log';
 import type { M1AdminRequest, M1PriceStructuredJson } from '@/types/m1';
 
 export async function GET() {
@@ -88,6 +89,7 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    void writeAuditLog({ organizationId: orgId, actorId: ownerId, action: 'price.retired', resource: 'price', resourceId: retired.id, description: `Price key '${key}' retired` });
     return NextResponse.json({ success: true, action: 'retired', id: retired.id });
   }
 
@@ -154,6 +156,9 @@ export async function POST(request: NextRequest) {
       },
     },
   });
+
+  const auditAction = matchById ? 'price.updated' : 'price.created';
+  void writeAuditLog({ organizationId: orgId, actorId: ownerId, action: auditAction, resource: 'price', resourceId: priceItem.id, description: `Price '${body.label}' ${matchById ? 'updated' : 'created'}: ${body.value}${requiresHuman ? ' (requires human)' : ''}` });
 
   return NextResponse.json({
     success: true,

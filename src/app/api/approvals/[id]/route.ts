@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
+import { writeAuditLog } from '@/lib/audit/log';
 
 // ── GET ─────────────────────────────────────────────────────────────────────
 export async function GET(
@@ -96,6 +97,8 @@ export async function PATCH(
       },
     },
   });
+
+  void writeAuditLog({ organizationId: orgUser.organization.id, actorId: orgUser.id, actorEmail: orgUser.email, action: `approval.${body.action}d`, resource: 'approval', resourceId: id, description: `Owner ${body.action}d ${existing.kind} request: ${existing.description.slice(0, 80)}` });
 
   return NextResponse.json({ success: true, status: newStatus, id });
 }

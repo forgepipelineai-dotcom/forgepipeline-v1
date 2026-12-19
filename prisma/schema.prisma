@@ -87,6 +87,7 @@ model Organization {
   integrations     Integration[]
   knowledgeItems   KnowledgeItem[]
   approvalRequests ApprovalRequest[]
+  auditLogs        AuditLog[]
 
   @@map("organizations")
 }
@@ -365,6 +366,31 @@ model LeadActivity {
 
   @@index([leadId])
   @@map("lead_activities")
+}
+
+// ─────────────────────────────────────────────
+// OWNER AUDIT LOG
+// Security Gate: Dec 22
+// Records who did what, when — separate from analytics_events (business events).
+// ─────────────────────────────────────────────
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  actorId        String?  // userId of the person who performed the action
+  actorEmail     String?  // denormalized for display even if user is deleted
+  action         String   // price.created | price.retired | approval.approved | approval.denied | settings.changed | login.success | member.added | member.removed
+  resource       String?  // resource type: price | approval | setting | member
+  resourceId     String?  // id of the affected resource
+  description    String   // human-readable summary of what happened
+  meta           Json?    // before/after values, ip, user agent, etc.
+  occurredAt     DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, occurredAt])
+  @@index([organizationId, action])
+  @@map("audit_logs")
 }
 
 // ─────────────────────────────────────────────
