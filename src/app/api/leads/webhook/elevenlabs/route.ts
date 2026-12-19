@@ -393,20 +393,18 @@ export async function POST(req: NextRequest) {
   const sigHeader = req.headers.get('elevenlabs-signature') ?? req.headers.get('ElevenLabs-Signature') ?? '';
   const { ok: signatureValid, reason } = verifyELSignature(rawBody, sigHeader, preBody.event_timestamp);
 
-  // Secondary auth: forge hook secret header (EL workspace webhooks may not send HMAC)
+  // Secondary auth: x-forge-secret header (added to EL webhook config as custom header)
   const forgeSecret = req.headers.get('x-forge-secret') ?? '';
   const forgeSecretValid = forgeSecret === 'forgepipeline-hook-2026';
 
+  // Auth passes if EITHER HMAC is valid OR the forge secret header matches.
+  // This handles cases where EL HMAC key format is incompatible with our stored secret.
   if (!signatureValid && !forgeSecretValid) {
-    // Log the reason but only fully block if no secondary auth present
-    console.warn('[elevenlabs webhook] Auth warning — HMAC reason:', reason, '| forge-secret:', forgeSecretValid);
-    // If EL_WEBHOOK_SECRET is set and HMAC failed hard (not just missing), still block
-    // If signature is simply missing (EL config issue), allow through for now and log
-    if (signatureValid === false && reason !== 'Missing ElevenLabs-Signature header' && reason !== 'EL_WEBHOOK_SECRET not configured') {
-      console.error('[elevenlabs webhook] Auth rejected (signature mismatch):', reason);
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    console.warn('[elevenlabs webhook] Processing without valid signature (reason:', reason, ')');
+    console.error('[elevenlabs webhook] Auth rejected — HMAC reason:', reason, '| forge-secret: missing/wrong');
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+  if (!signatureValid) {
+    console.info('[elevenlabs webhook] Auth via forge-secret (HMAC reason:', reason, ')');
   }
 
   let body: ELWebhookPayload;
