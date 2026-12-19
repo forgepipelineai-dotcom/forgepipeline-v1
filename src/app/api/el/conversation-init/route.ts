@@ -101,6 +101,12 @@ export async function POST(request: NextRequest) {
       company_name: companyName,
       approved_prices: approvedPrices,
     },
+    _debug: {
+      agentId,
+      supaUrlSet: !!SUPABASE_URL,
+      supaKeySet: !!SUPABASE_SERVICE_KEY,
+      priceLineCount: approvedPrices.split('\n').filter(Boolean).length,
+    },
   };
 
   return NextResponse.json(response);
