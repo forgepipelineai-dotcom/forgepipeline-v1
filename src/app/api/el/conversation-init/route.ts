@@ -87,11 +87,30 @@ export async function POST(request: NextRequest) {
   let companyName = 'our company';
   let approvedPrices = '';
 
+  let orgId: string | null = null;
+  let priceQueryStatus = 'not_run';
   if (agentId) {
     const org = await getOrgByAgent(agentId).catch(() => null);
     if (org) {
+      orgId = org.id;
       companyName = org.name;
-      approvedPrices = await getApprovedPrices(org.id).catch(() => '');
+      // Debug: test the price query and capture status
+      try {
+        const priceRes = await fetch(
+          `${SUPABASE_URL}/rest/v1/knowledge_items?organizationId=eq.${encodeURIComponent(org.id)}&type=eq.PRICE&active=eq.true&select=body,requiresHuman&limit=20`,
+          { headers: { 'Content-Type': 'application/json', apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` } }
+        );
+        priceQueryStatus = `http_${priceRes.status}`;
+        if (priceRes.ok) {
+          const items = await priceRes.json() as Array<{ body: string; requiresHuman: boolean }>;
+          priceQueryStatus += `_count_${items.length}`;
+          if (items.length > 0) {
+            approvedPrices = items.map(i => `- ${i.requiresHuman ? '[HUMAN REQUIRED] ' : ''}${i.body.trim()}`).join('\n');
+          }
+        }
+      } catch (e) {
+        priceQueryStatus = `error_${String(e).slice(0,50)}`;
+      }
     }
   }
 
@@ -103,8 +122,10 @@ export async function POST(request: NextRequest) {
     },
     _debug: {
       agentId,
+      orgId,
       supaUrlSet: !!SUPABASE_URL,
       supaKeySet: !!SUPABASE_SERVICE_KEY,
+      priceQueryStatus,
       priceLineCount: approvedPrices.split('\n').filter(Boolean).length,
     },
   };
