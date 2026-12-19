@@ -67,10 +67,12 @@ export async function POST(request: NextRequest) {
   const agentId = body.agent_id ?? '';
   let companyName = 'our company';
   let approvedPrices = '';
+  let orgId = '';
 
   if (agentId) {
     const org = await getOrgByAgent(agentId).catch(() => null);
     if (org) {
+      orgId = org.id;
       companyName = org.name;
       approvedPrices = await getApprovedPrices(org.id).catch(() => '');
     }
@@ -80,6 +82,7 @@ export async function POST(request: NextRequest) {
     dynamic_variables: {
       company_name: companyName,
       approved_prices: approvedPrices,
+      org_id: orgId,
     },
   });
 }
