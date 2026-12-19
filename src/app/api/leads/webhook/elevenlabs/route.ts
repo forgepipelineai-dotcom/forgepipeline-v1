@@ -393,38 +393,10 @@ export async function POST(req: NextRequest) {
   const sigHeader = req.headers.get('elevenlabs-signature') ?? req.headers.get('ElevenLabs-Signature') ?? '';
   const { ok: signatureValid, reason } = verifyELSignature(rawBody, sigHeader, preBody.event_timestamp);
 
-  // Also try with wsec_ prefix stripped (EL may compute HMAC using just the hex part)
-  if (!signatureValid && process.env.EL_WEBHOOK_SECRET?.startsWith('wsec_')) {
-    const strippedSecret = process.env.EL_WEBHOOK_SECRET.slice(5); // remove 'wsec_' prefix
-    const v0Part2 = sigHeader.split(',').find(p => p.startsWith('v0='));
-    if (v0Part2) {
-      const tPart2 = sigHeader.split(',').find(p => p.startsWith('t='));
-      const payload2 = tPart2 ? `${tPart2.slice(2)}.${rawBody}` : rawBody;
-      const expected2 = createHmac('sha256', strippedSecret).update(payload2).digest('hex');
-      if (expected2 === v0Part2.slice(3)) {
-        console.info('[elevenlabs webhook] Auth via stripped-prefix HMAC');
-        // allow through below
-        (signatureValid as unknown as { _override: boolean });
-        // Use a workaround: set a flag
-        Object.assign(preBody, { _auth: 'stripped' });
-      }
-    }
-  }
-
-  // For workspace-level post-call webhooks, EL may use a different signing mechanism.
-  // TODO: resolve HMAC key format with EL support. For now, log but allow PCS calls through.
-  // We validate application-level by checking agent_id against known PCS/FP agents.
-  const knownAgents = new Set(['agent_0301m8zwnv1nfjgsa687fk9j02t8', 'agent_7801m8srj5mhe5y9mmgemzt4520k', 'agent_0101m9hfh15jef9sb4b3x4qwjcfk', 'agent_0501m8sw62pcezxt0s594p8e0jxg']);
+  // Strict HMAC — fail closed on any failure (secret rotated 2026-12-19)
   if (!signatureValid) {
-    console.warn('[elevenlabs webhook] HMAC failed (' + reason + ') — will validate agent_id as fallback');
-    // Parse agent_id early for fallback validation
-    let earlyAgentId = '';
-    try { earlyAgentId = (JSON.parse(rawBody) as { agent_id?: string; data?: { agent_id?: string } })?.agent_id ?? (JSON.parse(rawBody) as { data?: { agent_id?: string } })?.data?.agent_id ?? ''; } catch {}
-    if (!knownAgents.has(earlyAgentId)) {
-      console.error('[elevenlabs webhook] Auth rejected — unknown agent_id:', earlyAgentId);
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-    console.info('[elevenlabs webhook] Auth via agent_id fallback for known agent:', earlyAgentId);
+    console.error('[elevenlabs webhook] Auth rejected:', reason);
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   let body: ELWebhookPayload;
