@@ -6,7 +6,6 @@
 // Security Gate: Dec 21
 
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
 import type { ApprovalKind } from '@prisma/client';
 
@@ -36,31 +35,21 @@ function isServiceAuth(request: NextRequest): boolean {
   );
 }
 
-// ── GET — list approvals for authenticated org (uses Prisma via portal session) ──
+// ── GET — list approvals for authenticated org (Supabase REST) ──────────────
 export async function GET() {
   const { orgUser, error } = await requireOrg();
   if (error) return error;
 
-  const approvals = await prisma.approvalRequest.findMany({
-    where: { organizationId: orgUser.organization.id },
-    orderBy: { createdAt: 'desc' },
-    take: 50,
-    select: {
-      id: true,
-      kind: true,
-      description: true,
-      amount: true,
-      phone: true,
-      callId: true,
-      status: true,
-      metadata: true,
-      expiresAt: true,
-      decidedAt: true,
-      decidedBy: true,
-      createdAt: true,
-    },
-  });
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/approval_requests?organizationId=eq.${encodeURIComponent(orgUser.organization.id)}&order=createdAt.desc&limit=50&select=id,kind,description,amount,phone,callId,status,metadata,expiresAt,decidedAt,decidedBy,createdAt`,
+    { headers: supaHeaders() }
+  ).catch(() => null);
 
+  if (!res?.ok) {
+    return NextResponse.json({ error: 'Failed to load approvals' }, { status: 500 });
+  }
+
+  const approvals = await res.json();
   return NextResponse.json(approvals);
 }
 
