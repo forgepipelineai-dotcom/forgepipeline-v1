@@ -38,10 +38,11 @@ export async function POST(request: NextRequest) {
 
   if (agentId) {
     // Look up org by EL agent ID via Prisma (bypasses PostgREST permissions)
+    let orgError: string | null = null;
     const org = await prisma.organization.findFirst({
       where: { elevenLabsAgentId: agentId },
       select: { id: true, name: true },
-    }).catch(() => null);
+    }).catch((e: Error) => { orgError = e.message?.slice(0, 100); return null; });
 
     if (org) {
       companyName = org.name;
@@ -70,5 +71,6 @@ export async function POST(request: NextRequest) {
       company_name: companyName,
       approved_prices: approvedPrices,
     },
+    _d: { agentId, orgFound: companyName !== 'our company', prices: approvedPrices.split('\n').filter(Boolean).length, err: orgError },
   });
 }
