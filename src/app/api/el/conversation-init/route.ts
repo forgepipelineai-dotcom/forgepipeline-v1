@@ -8,15 +8,47 @@
 //
 // If the org has no approved prices → approved_prices = "" → agent quotes nothing.
 // Auth: EL_CONV_INIT_SECRET header (sent by EL agent as custom header value).
-// Uses Prisma (not Supabase REST) to bypass PostgREST table grant restrictions.
 
 import { NextRequest, NextResponse } from 'next/server';
-import { prisma } from '@/lib/db/client';
 
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 const CONV_INIT_SECRET = process.env.EL_CONV_INIT_SECRET ?? '';
 
+function supaHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    apikey: SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+  };
+}
+
+async function getOrgByAgent(agentId: string): Promise<{ id: string; name: string } | null> {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) return null;
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/organizations?elevenLabsAgentId=eq.${encodeURIComponent(agentId)}&select=id,name&limit=1`,
+    { headers: supaHeaders() }
+  );
+  if (!res.ok) return null;
+  const rows = await res.json() as Array<{ id: string; name: string }>;
+  return rows[0] ?? null;
+}
+
+async function getApprovedPrices(orgId: string): Promise<string> {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) return '';
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/knowledge_items?organizationId=eq.${encodeURIComponent(orgId)}&type=eq.PRICE&active=eq.true&select=body,requiresHuman&order=createdAt.asc`,
+    { headers: supaHeaders() }
+  );
+  if (!res.ok) return '';
+  const items = await res.json() as Array<{ body: string; requiresHuman: boolean }>;
+  if (!items.length) return '';
+  return items
+    .map(i => `- ${i.requiresHuman ? '[HUMAN REQUIRED — do not quote] ' : ''}${i.body.trim()}`)
+    .join('\n');
+}
+
 export async function POST(request: NextRequest) {
-  // Token validation
   if (CONV_INIT_SECRET) {
     const authHeader = request.headers.get('x-el-secret') ?? request.headers.get('authorization') ?? '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : authHeader;
@@ -35,34 +67,12 @@ export async function POST(request: NextRequest) {
   const agentId = body.agent_id ?? '';
   let companyName = 'our company';
   let approvedPrices = '';
-  let orgError: string | null = null;
 
   if (agentId) {
-    // Look up org by EL agent ID via Prisma (bypasses PostgREST permissions)
-    const org = await prisma.organization.findFirst({
-      where: { elevenLabsAgentId: agentId },
-      select: { id: true, name: true },
-    }).catch((e: Error) => { orgError = String(e.message ?? e).slice(0, 100); return null; });
-
+    const org = await getOrgByAgent(agentId).catch(() => null);
     if (org) {
       companyName = org.name;
-
-      // Fetch active M1 PRICE knowledge items for this org
-      const items = await prisma.knowledgeItem.findMany({
-        where: {
-          organizationId: org.id,
-          type: 'PRICE',
-          active: true,
-        },
-        orderBy: { createdAt: 'asc' },
-        select: { body: true, requiresHuman: true },
-      }).catch(() => []);
-
-      if (items.length > 0) {
-        approvedPrices = items
-          .map(item => `- ${item.requiresHuman ? '[HUMAN REQUIRED — do not quote] ' : ''}${item.body.trim()}`)
-          .join('\n');
-      }
+      approvedPrices = await getApprovedPrices(org.id).catch(() => '');
     }
   }
 
@@ -71,6 +81,5 @@ export async function POST(request: NextRequest) {
       company_name: companyName,
       approved_prices: approvedPrices,
     },
-    _d: { agentId, orgFound: companyName !== 'our company', prices: approvedPrices.split('\n').filter(Boolean).length, err: orgError },
   });
 }
