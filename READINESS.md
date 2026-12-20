@@ -44,7 +44,7 @@
 | Channel | Status | Proof |
 |---|---|---|
 | Resend for auth email | ✅ Configured | SMTP: smtp.resend.com:465, `resend-forgepipeline-alerts` |
-| **Lead-alert email** | ❌ NOT wired | Webhook (`src/app/api/leads/webhook/elevenlabs/route.ts`) sends SMS only. Resend not called. |
+| **Lead-alert email** | ✅ WIRED — commit `1ea98c7` | Sends email to `org.email` via Resend on every lead. Subject: "New lead: [caller]". From: alerts@forgepipelineai.com. No A2P required. |
 | Web Push | ❌ Not built | LAUNCH.md item #6 open |
 
 **Action:** Wire Resend email lead alert in webhook as parallel path alongside SMS. No A2P required for email.
@@ -311,7 +311,7 @@ The wrong number `470-470-3299` is in the **Twilio TCR campaign registration** (
 | G6 | Approval EL tool not wired → approve flow broken | 🟡 Gate blocker | Add request_approval tool to EL agent |
 | G7 | Portal doesn't show minutes used / 500 | 🟡 Customer UX | Verify/add minutes display to billing page |
 | G8 | Support path not documented for customers | 🟡 Ops | Add to portal Help page |
-| G9 | Carrier forwarding guide missing from onboarding | 🟡 Onboarding | Add to ONBOARDING_RUNBOOK.md |
+| G9 | Carrier forwarding guide ~~missing from onboarding~~ | ✅ DONE — commit `8271912` | Added to forge-os/ONBOARDING_RUNBOOK.md with AT&T/Verizon/T-Mobile/Fi codes |
 | G10 | CEBF8VI sample #2 has wrong number in TCR | 🟡 Compliance | Update with Twilio |
 | G11 | Daily report "DB unavailable" bug | 🟡 Ops | Debug cron Supabase connection |
 | G12 | Anon key stale — can't run test:rls E2E | 🟡 Proof | Pull fresh key from Supabase dashboard |
