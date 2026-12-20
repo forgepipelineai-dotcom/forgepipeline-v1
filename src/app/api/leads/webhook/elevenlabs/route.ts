@@ -8,6 +8,12 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createHmac, randomBytes } from 'crypto';
+import { sendPushToOrg } from '@/lib/push/send';
+import { Resend } from 'resend';
+
+const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const EMAIL_FROM = process.env.EMAIL_FROM ?? 'alerts@forgepipelineai.com';
+const EMAIL_REPLY = process.env.EMAIL_REPLY_TO ?? 'support@forgepipelineai.com';
 
 // ─── Supabase HTTP client (REST API over HTTPS, no direct DB connection needed) ───
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
@@ -518,10 +524,10 @@ export async function POST(req: NextRequest) {
   if (orgId) {
     try {
       const orgRes = await supaGet(
-        `organizations?id=eq.${encodeURIComponent(orgId)}&select=ownerAlertPhone,smsAlertOptIn&limit=1`
+        `organizations?id=eq.${encodeURIComponent(orgId)}&select=ownerAlertPhone,smsAlertOptIn,email,name&limit=1`
       );
       if (orgRes.ok) {
-        const orgRows = await orgRes.json() as Array<{ ownerAlertPhone: string | null; smsAlertOptIn: boolean }>;
+        const orgRows = await orgRes.json() as Array<{ ownerAlertPhone: string | null; smsAlertOptIn: boolean; email: string | null; name: string | null }>;
         const orgAlert = orgRows[0];
         if (orgAlert?.ownerAlertPhone && orgAlert.smsAlertOptIn) {
           alertTargetPhone = orgAlert.ownerAlertPhone;
@@ -536,6 +542,15 @@ export async function POST(req: NextRequest) {
       // Fall back to Trevor only if this is Trevor's org
       if (orgId === TREVOR_ORG_ID) alertTargetPhone = TREVOR_FALLBACK_PHONE;
     }
+  }
+
+  // Fire-and-forget push notification — instant alert to portal browser (non-fatal)
+  if (orgId && leadId) {
+    sendPushToOrg(orgId, {
+      title: `New lead: ${name || phone_e164 || 'Caller'}`,
+      body: redactedNeed || 'Tara captured a new lead — tap to view.',
+      url: '/portal',
+    }).catch(err => console.error('[elevenlabs webhook] push notification error (non-fatal):', err));
   }
 
   // Fire-and-forget owner SMS alert (non-fatal)
@@ -563,6 +578,39 @@ export async function POST(req: NextRequest) {
     }, 'return=minimal').catch(err => {
       console.error('[elevenlabs webhook] logEvent error (non-fatal):', err);
     });
+  }
+
+  // Fire-and-forget owner email alert (backup path alongside SMS, A2P-free)
+  if (orgId) {
+    const orgEmailRes = await supaGet(
+      `organizations?id=eq.${encodeURIComponent(orgId)}&select=email,name&limit=1`
+    ).catch(() => null);
+    if (orgEmailRes?.ok) {
+      const [orgRow] = await orgEmailRes.json() as Array<{ email: string | null; name: string | null }>;
+      const ownerEmail = orgRow?.email;
+      if (ownerEmail && resend) {
+        const callerDisplay = name ? `${name}${phone_e164 ? ` · ${phone_e164}` : ''}` : (phone_e164 ?? 'Unknown caller');
+        resend.emails.send({
+          from: EMAIL_FROM,
+          to: ownerEmail,
+          replyTo: EMAIL_REPLY,
+          subject: `New lead: ${callerDisplay}`,
+          text: [
+            `New lead from Tara — ${orgRow?.name ?? 'your business'}`,
+            ``,
+            `Caller: ${callerDisplay}`,
+            need ? `Need: ${need}` : '',
+            callbackTime ? `Callback: ${callbackTime}` : '',
+            summary ? `Summary: ${summary}` : '',
+            ``,
+            `View in portal: https://app.forgepipelineai.com/dashboard/leads`,
+            ``,
+            `— ForgePipeline AI`,
+          ].filter(Boolean).join('\n'),
+        }).catch((err: unknown) => console.error('[lead email] send error (non-fatal):', err));
+        console.log(`[lead email] queued to ${ownerEmail} for org=${orgId}`);
+      }
+    }
   }
 
   return NextResponse.json({ ok: true, lead_id: leadId, owner_sms_sid: smsSid });
