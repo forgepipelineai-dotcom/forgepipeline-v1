@@ -4,23 +4,25 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
+import { TourProvider } from '@/components/TourProvider';
+import { FeedbackButton } from '@/components/FeedbackButton';
 
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard, exact: true },
-  { href: '/dashboard/calls', label: 'Calls', icon: IconPhone },
+  { href: '/dashboard/calls', label: 'Calls', icon: IconPhone, tourAttr: 'nav-calls' },
   { href: '/dashboard/messages', label: 'Messages', icon: IconMessages },
   { href: '/dashboard/leads', label: 'Leads & Pipeline', icon: IconLeads },
   { href: '/dashboard/quick-3t', label: 'Quick 3T', icon: IconLightning },
   { href: '/dashboard/appointments', label: 'Appointments', icon: IconCalendar },
-  { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings },
+  { href: '/dashboard/settings', label: 'Tara Settings', icon: IconSettings, tourAttr: 'nav-settings' },
   { href: '/dashboard/m1', label: 'Approved Prices', icon: IconPriceTag },
-  { href: '/dashboard/approvals', label: 'Approvals', icon: IconApprovals },
+  { href: '/dashboard/approvals', label: 'Approvals', icon: IconApprovals, tourAttr: 'nav-approvals' },
   { href: '/dashboard/audit', label: 'Audit Log', icon: IconAudit },
   { href: '/dashboard/analytics', label: 'Analytics & ROI', icon: IconChart },
   { href: '/dashboard/billing', label: 'Billing & Plan', icon: IconBilling },
   { href: '/dashboard/integrations', label: 'Integrations', icon: IconLayers },
   { href: '/dashboard/team', label: 'Team & Notifications', icon: IconUsers },
-  { href: '/dashboard/help', label: 'Help & Onboarding', icon: IconHelp },
+  { href: '/dashboard/help', label: 'Help & Onboarding', icon: IconHelp, tourAttr: 'nav-help' },
 ];
 
 function IconDashboard() {
@@ -82,13 +84,14 @@ function NavLinks({ onNav }: { onNav?: () => void }) {
   const pathname = usePathname();
   return (
     <nav style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '0 8px', flex: 1 }}>
-      {NAV.map(({ href, label, icon: Icon, exact }) => {
+      {NAV.map(({ href, label, icon: Icon, exact, tourAttr }) => {
         const active = exact ? pathname === href : pathname.startsWith(href);
         return (
           <Link
             key={href}
             href={href}
             onClick={onNav}
+            data-tour={tourAttr}
             style={{
               display: 'flex', alignItems: 'center', gap: 10,
               padding: '11px 12px', borderRadius: 10, textDecoration: 'none',
@@ -126,6 +129,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [menuOpen]);
 
   return (
+    <TourProvider>
     <div style={{
       display: 'flex', minHeight: '100vh', background: '#0B0D10',
       fontFamily: "'Inter', system-ui, -apple-system, sans-serif", color: '#F9FAFB',
@@ -232,6 +236,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              onClick={() => (window as Window & { fpStartTour?: () => void }).fpStartTour?.()}
+              style={{
+                background: 'none',
+                border: '1px solid #1E2229',
+                borderRadius: 8,
+                padding: '6px 12px',
+                color: '#9CA3AF',
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                transition: 'all 0.15s',
+              }}
+              title="Take the guided tour"
+            >
+              Tour
+            </button>
             <div style={{
               width: 32, height: 32, borderRadius: '50%', background: '#13161C',
               border: '1px solid #1E2229', display: 'flex', alignItems: 'center',
@@ -246,6 +267,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {children}
         </main>
       </div>
+      <FeedbackButton />
 
       {/* ── RESPONSIVE CSS ── */}
       <style>{`
@@ -264,5 +286,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         * { -webkit-tap-highlight-color: transparent; }
       `}</style>
     </div>
+    </TourProvider>
   );
 }

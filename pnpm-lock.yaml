@@ -71,6 +71,9 @@ importers:
       date-fns:
         specifier: ^3.3.1
         version: 3.6.0
+      driver.js:
+        specifier: ^1.14.0
+        version: 1.14.0
       lucide-react:
         specifier: ^0.323.0
         version: 0.323.0(react@18.3.1)
@@ -1547,6 +1550,9 @@ packages:
 
   dom-helpers@5.2.1:
     resolution: {integrity: sha512-nRCa7CK3VTrM2NmGkIy4cbK7IZlgBE/PYMn55rrXefr5xXDP0LdtfPnblFDoVdcAfslJ7or6iqAUnx0CCGIWQA==}
+
+  driver.js@1.14.0:
+    resolution: {integrity: sha512-BnCFuNU8QO2rrYiDra43Ortx6D6chqMvEMF1q3fWQfsC3xNyCX4T1P1vZDTXTxGdtcXh2v5r11hxSpNLF3DJVw==}
 
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
@@ -4349,6 +4355,8 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.29.17
       csstype: 3.2.4
+
+  driver.js@1.14.0: {}
 
   dunder-proto@1.0.1:
     dependencies:

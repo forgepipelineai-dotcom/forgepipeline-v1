@@ -186,9 +186,10 @@ export default function CallsPage() {
                 </tr>
               </thead>
               <tbody>
-                {calls.map((call) => (
+                {calls.map((call, idx) => (
                   <tr
                     key={call.id}
+                    data-tour={idx === 0 ? 'calls-first-row' : undefined}
                     style={{ borderBottom: `1px solid ${C.border}`, transition: 'background 0.1s' }}
                     onMouseEnter={(e) => ((e.currentTarget as HTMLElement).style.background = '#161A22')}
                     onMouseLeave={(e) => ((e.currentTarget as HTMLElement).style.background = 'transparent')}

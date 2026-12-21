@@ -11,6 +11,14 @@ interface TranscriptLine {
   timeInCallSecs: number;
 }
 
+const CALLBACK_STATUSES = [
+  { value: 'needs_callback', label: 'Needs Callback' },
+  { value: 'contacted', label: 'Contacted' },
+  { value: 'quoted', label: 'Quoted' },
+  { value: 'won', label: 'Won' },
+  { value: 'lost', label: 'Lost' },
+];
+
 interface CallDetail {
   id: string;
   callerPhone: string | null;
@@ -43,6 +51,8 @@ export default function CallDetailPage({ params }: { params: { id: string } }) {
   const [call, setCall] = useState<CallDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [callbackStatus, setCallbackStatus] = useState('needs_callback');
+  const [callingBack, setCallingBack] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -113,6 +123,42 @@ export default function CallDetailPage({ params }: { params: { id: string } }) {
           <span style={{ padding: '4px 14px', borderRadius: 20, fontSize: 13, fontWeight: 600, background: '#064E3B', color: C.green }}>
             {call.outcome}
           </span>
+        </div>
+
+        {/* Callback actions */}
+        <div style={{ marginTop: 20, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center' }}>
+          <a
+            data-tour="btn-callback"
+            href={`tel:${call.callerPhone ?? ''}`}
+            onClick={() => { setCallingBack(true); setTimeout(() => setCallingBack(false), 2000); }}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 8,
+              background: callingBack ? '#064E3B' : C.copper, color: callingBack ? C.green : '#0B0D10',
+              borderRadius: 10, padding: '10px 20px', fontSize: 14, fontWeight: 700,
+              textDecoration: 'none', border: 'none', cursor: 'pointer',
+              transition: 'all 0.15s',
+            }}
+          >
+            {callingBack ? '📞 Calling…' : '📲 Call Back'}
+          </a>
+
+          <select
+            data-tour="status-selector"
+            value={callbackStatus}
+            onChange={(e) => setCallbackStatus(e.target.value)}
+            style={{
+              background: '#1E2229', border: `1px solid ${C.border}`,
+              borderRadius: 10, padding: '10px 14px', color: C.text,
+              fontSize: 13, cursor: 'pointer', outline: 'none',
+            }}
+            aria-label="Callback status"
+          >
+            {CALLBACK_STATUSES.map((s) => (
+              <option key={s.value} value={s.value}>{s.label}</option>
+            ))}
+          </select>
+
+          <span style={{ fontSize: 12, color: C.muted }}>Update status after each callback attempt</span>
         </div>
 
         {/* Audio player */}
