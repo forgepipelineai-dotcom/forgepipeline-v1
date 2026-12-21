@@ -1,21 +1,20 @@
--- ForgePipeline AI — Feedback table
--- Stores portal feedback submitted by agents via the in-app Feedback button.
+-- feedback table: users submit in-portal feedback
+-- org_id = text (matches organizations.id which is text/cuid)
+-- RLS: same current_user_org_id() pattern as other tables
 
-create table if not exists public.feedback (
-  id          uuid primary key default gen_random_uuid(),
-  org_id      uuid references public.organizations(id) on delete set null,
-  user_id     uuid references public.users(id) on delete set null,
-  message     text not null,
+CREATE TABLE IF NOT EXISTS public.feedback (
+  id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  org_id      text REFERENCES public.organizations(id) ON DELETE CASCADE,
+  user_id     text,
+  message     text NOT NULL,
   page_url    text,
-  created_at  timestamptz not null default now()
+  created_at  timestamptz DEFAULT now()
 );
 
--- RLS: only service role can read/write (feedback is admin-facing only)
-alter table public.feedback enable row level security;
+ALTER TABLE public.feedback ENABLE ROW LEVEL SECURITY;
 
--- Service role bypass is automatic; no additional policies needed for now.
--- To allow agents to view their own feedback later:
--- create policy "Agents view own feedback" on public.feedback
---   for select using (user_id = auth.uid());
+CREATE POLICY "rls_feedback_own_org" ON public.feedback
+  FOR ALL USING (org_id = current_user_org_id())
+  WITH CHECK (org_id = current_user_org_id());
 
-comment on table public.feedback is 'In-portal feedback submitted by agents via the floating Feedback button.';
+GRANT ALL ON public.feedback TO service_role, authenticated, anon;
