@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOrg } from '@/lib/auth/requireOrg';
 import { prisma } from '@/lib/db/client';
+import { writeAuditLog } from '@/lib/audit/log';
 
 export async function GET() {
   const { orgUser, error } = await requireOrg();
@@ -67,6 +68,18 @@ export async function PATCH(request: NextRequest) {
     where: { id: orgUser.organization.id },
     data: updateData,
     select: { ownerAlertPhone: true, smsAlertOptIn: true, smsAlertOptInAt: true },
+  });
+
+  // Audit log (non-fatal)
+  void writeAuditLog({
+    organizationId: orgUser.organization.id,
+    actorId: orgUser.id,
+    actorEmail: orgUser.email,
+    action: 'settings.changed',
+    resource: 'settings',
+    resourceId: orgUser.organization.id,
+    description: `Alert settings updated: phone=${updated.ownerAlertPhone ?? 'cleared'}, smsOptIn=${updated.smsAlertOptIn}`,
+    meta: { ownerAlertPhone: updated.ownerAlertPhone, smsAlertOptIn: updated.smsAlertOptIn },
   });
 
   return NextResponse.json({

@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
+import { writeAuditLog } from '@/lib/audit/log';
 import { z } from 'zod';
 
 const statusSchema = z.object({
@@ -58,6 +59,20 @@ export async function PATCH(
       description: `Status updated to ${statusLabel}`,
       metadata: { previousStatus: lead.status, newStatus: parsed.data.status },
     },
+  });
+
+  // Audit log (non-fatal)
+  void writeAuditLog({
+    organizationId: orgUser.organization.id,
+    actorId: orgUser.id,
+    actorEmail: orgUser.email,
+    action: parsed.data.status === 'CLOSED_WON' ? 'lead.won'
+      : parsed.data.status === 'CLOSED_LOST' ? 'lead.lost'
+      : 'lead.status_changed',
+    resource: 'lead',
+    resourceId: lead.id,
+    description: `Lead "${lead.name}" status changed from ${lead.status} to ${statusLabel}`,
+    meta: { previousStatus: lead.status, newStatus: parsed.data.status, stage: parsed.data.stage },
   });
 
   return NextResponse.json({ lead: updated });

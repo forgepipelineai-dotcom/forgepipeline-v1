@@ -4,6 +4,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/client';
 import { requireOrg } from '@/lib/auth/requireOrg';
+import { writeAuditLog } from '@/lib/audit/log';
 import { z } from 'zod';
 
 const wonSchema = z.object({
@@ -65,6 +66,18 @@ export async function PATCH(
         leadName: lead.name,
       },
     },
+  });
+
+  // Audit log (non-fatal)
+  void writeAuditLog({
+    organizationId: orgUser.organization.id,
+    actorId: orgUser.id,
+    actorEmail: orgUser.email,
+    action: 'lead.won',
+    resource: 'lead',
+    resourceId: lead.id,
+    description: `Lead "${lead.name}" marked Won — $${parsed.data.amount.toLocaleString()}`,
+    meta: { amount: parsed.data.amount, previousStatus: lead.status },
   });
 
   return NextResponse.json({ lead: updated });

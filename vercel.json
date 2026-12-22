@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron/check-needs-callback",
-      "schedule": "0 9 * * *"
+      "schedule": "*/5 * * * *"
     }
   ]
 }
