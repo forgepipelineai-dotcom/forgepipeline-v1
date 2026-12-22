@@ -12,19 +12,19 @@ export async function GET() {
 
   const org = orgUser.organization;
 
-  const knowledgeItems = await prisma.knowledgeItem.findMany({
-    where: { organizationId: org.id },
-    orderBy: { createdAt: 'asc' },
-    select: {
-      id: true,
-      type: true,
-      scope: true,
-      body: true,
-      status: true,
-      createdAt: true,
-      updatedAt: true,
-    },
-  });
+  // Use Supabase REST API to avoid Prisma direct-connection issues in serverless envs
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+  const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+  const supaHeaders = {
+    'Content-Type': 'application/json',
+    apikey: SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+  };
+  const kiRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/knowledge_items?organizationId=eq.${encodeURIComponent(org.id)}&order=createdAt.asc&select=id,type,scope,body,status,createdAt,updatedAt`,
+    { headers: supaHeaders }
+  ).catch(() => null);
+  const knowledgeItems = kiRes?.ok ? await kiRes.json() : [];
 
   return NextResponse.json({
     org: {

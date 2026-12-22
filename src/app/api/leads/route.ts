@@ -36,60 +36,48 @@ const updateLeadSchema = z.object({
 });
 
 // GET /api/leads - list leads for org
+// Uses Supabase REST API to avoid Prisma direct-connection issues in serverless envs
 export async function GET(req: NextRequest) {
-  let dbUser: { organizationId: string } | null = null;
+  const { requireOrg } = await import('@/lib/auth/requireOrg');
+  const { orgUser, error } = await requireOrg();
+  if (error) return error;
 
-  if (process.env.SCREENSHOT_MODE === '1') {
-    // Dev screenshot bypass
-    const previewUser = await prisma.user.findUnique({ where: { supabaseId: 'preview-user-pcs-001' } });
-    if (previewUser) dbUser = previewUser;
-  }
-
-  if (!dbUser) {
-    const supabase = createRouteHandlerClient({ cookies });
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const foundUser = await prisma.user.findUnique({ where: { supabaseId: user.id }, include: { organization: true } });
-    if (!foundUser) return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    dbUser = foundUser;
-  }
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+  const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get('status');
   const stage = searchParams.get('stage');
   const source = searchParams.get('source');
   const page = parseInt(searchParams.get('page') || '1');
-  const limit = parseInt(searchParams.get('limit') || '25');
+  const limit = Math.min(parseInt(searchParams.get('limit') || '25'), 200);
   const search = searchParams.get('search');
   const sortBy = searchParams.get('sortBy') || 'createdAt';
-  const sortOrder = (searchParams.get('sortOrder') || 'desc') as 'asc' | 'desc';
+  const sortOrder = searchParams.get('sortOrder') || 'desc';
+  const offset = (page - 1) * limit;
 
-  const where: any = { organizationId: dbUser.organizationId };
-  if (status) where.status = status;
-  if (stage) where.stage = stage;
-  if (source) where.source = source;
-  if (search) {
-    where.OR = [
-      { name: { contains: search, mode: 'insensitive' } },
-      { phone: { contains: search } },
-      { email: { contains: search, mode: 'insensitive' } },
-    ];
-  }
+  const params = new URLSearchParams();
+  params.set('organizationId', `eq.${orgUser.organizationId}`);
+  params.set('order', `${sortBy}.${sortOrder}`);
+  params.set('limit', String(limit));
+  params.set('offset', String(offset));
+  if (status) params.set('status', `eq.${status}`);
+  if (stage) params.set('stage', `eq.${stage}`);
+  if (source) params.set('source', `eq.${source}`);
 
-  const [leads, total] = await Promise.all([
-    prisma.lead.findMany({
-      where,
-      include: {
-        messages: { orderBy: { sentAt: 'desc' }, take: 1 },
-        calls: { orderBy: { occurredAt: 'desc' }, take: 1 },
-        _count: { select: { messages: true, calls: true } },
-      },
-      orderBy: { [sortBy]: sortOrder },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.lead.count({ where }),
-  ]);
+  const supaHeaders = {
+    'Content-Type': 'application/json',
+    apikey: SUPABASE_SERVICE_KEY,
+    Authorization: `Bearer ${SUPABASE_SERVICE_KEY}`,
+    Prefer: 'count=exact',
+  };
+
+  const leadsRes = await fetch(`${SUPABASE_URL}/rest/v1/leads?${params}`, { headers: supaHeaders }).catch(() => null);
+  if (!leadsRes?.ok) return NextResponse.json({ error: 'Failed to fetch leads' }, { status: 500 });
+
+  const leads = await leadsRes.json();
+  const countHeader = leadsRes.headers.get('content-range');
+  const total = countHeader ? parseInt(countHeader.split('/')[1] || '0') : leads.length;
 
   return NextResponse.json({
     leads,

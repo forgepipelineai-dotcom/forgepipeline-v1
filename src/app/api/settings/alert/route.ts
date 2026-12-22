@@ -12,10 +12,16 @@ export async function GET() {
   const { orgUser, error } = await requireOrg();
   if (error) return error;
 
-  const org = await prisma.organization.findUnique({
-    where: { id: orgUser.organization.id },
-    select: { ownerAlertPhone: true, smsAlertOptIn: true, smsAlertOptInAt: true },
-  });
+  // Use Supabase REST API to avoid Prisma direct-connection issues in serverless envs
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+  const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+  const supaHeaders = { 'Content-Type': 'application/json', apikey: SUPABASE_SERVICE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY}` };
+  const orgRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/organizations?id=eq.${encodeURIComponent(orgUser.organization.id)}&select=ownerAlertPhone,smsAlertOptIn,smsAlertOptInAt&limit=1`,
+    { headers: supaHeaders }
+  ).catch(() => null);
+  const orgs = orgRes?.ok ? await orgRes.json() : [];
+  const org = orgs[0] ?? null;
 
   if (!org) return NextResponse.json({ error: 'Organization not found' }, { status: 404 });
 
