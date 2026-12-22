@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/audit
 // Returns the owner audit log for the authenticated org.
 // Last 200 entries, newest first.

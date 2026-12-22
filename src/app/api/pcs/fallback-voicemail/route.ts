@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/pcs/fallback-voicemail
 // Called by Twilio <Dial action> when Trevor doesn't answer the fallback.
 // Records a voicemail and emails + Telegrams Trevor the recording URL.

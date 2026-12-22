@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — /api/approvals/[id]
 // GET   → fetch single approval request
 // PATCH → owner decides: { action: 'approve' | 'deny' }

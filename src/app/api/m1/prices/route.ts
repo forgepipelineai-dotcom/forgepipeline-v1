@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/m1/prices
 // Returns active approved prices for the authenticated org.
 // Tara reads from this list; she never quotes prices outside it.

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST /api/admin/go-live  { orgId }
 // Creates Founding subscription using saved payment method.
 // trial_end = now + 14 days. Billing starts day 15.
@@ -5,7 +6,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2024-04-10' });
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
 const FOUNDING_PRICE_ID = process.env.STRIPE_FOUNDING_PRICE_ID!; // price_1UnXjBP...

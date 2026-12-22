@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI - Public Lead Capture Endpoint
 // POST /api/leads/inbound
 //

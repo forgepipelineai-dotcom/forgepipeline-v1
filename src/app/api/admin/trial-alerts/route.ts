@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // GET /api/admin/trial-alerts (called by daily cron at 9AM ET)
 // Flags orgs that have a saved payment method but no go-live after 30 days.
 // Also flags active subscriptions where trial ends in <= 7 days.

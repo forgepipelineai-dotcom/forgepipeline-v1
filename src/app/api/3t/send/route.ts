@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Quick 3T Send API
 // POST /api/3t/send
 // Called by: portal page, Telegram handler, cron flush

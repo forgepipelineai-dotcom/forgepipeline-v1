@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI - Stripe Webhook Handler
 // Handles subscription lifecycle events
 

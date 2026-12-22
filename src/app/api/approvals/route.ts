@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — /api/approvals
 // GET  → list pending + recent approval requests for authenticated org (last 50)
 // POST → Tara creates a new approval request (service-role Bearer token required)

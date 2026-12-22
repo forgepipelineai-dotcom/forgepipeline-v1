@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/tara/status
 // Toggle Tara live (ElevenLabs webhook) or paused (forward to owner cell).
 

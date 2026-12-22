@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST /api/portal/auth/token-login
 // Exchanges an opaque device token + password for a Supabase session.
 // NEVER receives or returns the full email address — only the opaque token.

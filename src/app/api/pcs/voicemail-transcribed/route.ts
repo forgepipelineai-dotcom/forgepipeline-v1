@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // Twilio transcription callback — sends recording URL + transcript to Trevor
 import { NextRequest, NextResponse } from 'next/server';
 

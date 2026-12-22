@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Portal Mark Lead Won
 // PATCH /api/portal/leads/[id]/won
 

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — /api/webhooks/ghl
 // Receives inbound GoHighLevel webhook events and maps them to CRM workflow actions.
 //

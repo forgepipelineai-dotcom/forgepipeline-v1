@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/settings/knowledge
 // Add, edit, or delete knowledge items.
 // Body: { action: 'add'|'edit'|'delete', id?: string, type?, body? }

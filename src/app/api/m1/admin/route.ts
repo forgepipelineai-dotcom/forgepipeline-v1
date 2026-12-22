@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — /api/m1/admin
 // GET  → returns { isOwner: boolean } for the authenticated user.
 // POST → owner-only: add, update, or retire approved prices.

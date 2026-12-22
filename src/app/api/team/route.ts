@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/team
 // Returns team members and notification preferences.
 

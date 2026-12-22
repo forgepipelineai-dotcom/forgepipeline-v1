@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST /api/portal/callback-attempts
 // Logs a callback attempt and updates lead status.
 // Also updates lead.callbackCount / lastCallbackAt / status.

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // GET /api/conference/whisper
 // Served as the TwiML URL for Trevor's outbound call leg.
 // Plays a press-1 whisper so voicemail can never silently join the conference.

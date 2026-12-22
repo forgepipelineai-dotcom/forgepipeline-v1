@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/el/conversation-init
 // ElevenLabs "Conversation Initiation Client Data" webhook.
 // Called by EL at the start of every inbound call before the first agent utterance.

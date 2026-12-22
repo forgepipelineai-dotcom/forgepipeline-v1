@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/settings/sms-consent
 // Records or revokes SMS owner-alert consent (TCPA compliance).
 // Logs: orgId, userId, timestamp, IP, exact consent text, consent version.

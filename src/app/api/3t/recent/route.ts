@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Quick 3T Recent Leads
 // GET /api/3t/recent?limit=20&status=...
 // Returns the last N leads from the raw leads table where source='3t'

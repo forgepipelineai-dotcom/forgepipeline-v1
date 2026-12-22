@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Trevor Conference Bridge
 // POST /api/conference/start
 //

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/pcs/lead-log
 // Called by Tara (EL tool) when she captures a PCS lead.
 // Auth: M1_SERVICE_TOKEN or SUPABASE_SERVICE_ROLE_KEY Bearer token.

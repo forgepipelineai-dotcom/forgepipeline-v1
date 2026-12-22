@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET/POST /api/pcs/fallback
 // Twilio voiceFallbackUrl for PCS numbers.
 // Called when ElevenLabs returns an error or times out.

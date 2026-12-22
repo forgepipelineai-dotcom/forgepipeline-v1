@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST /api/webhooks/post-call
 // Called by Railway streaming service after every ElevenLabs conversation ends.
 // Creates or upserts a Lead from the call data.

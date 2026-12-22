@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/m1/validate
 // Validates a price key before Tara quotes it.
 // Called internally by Tara/bot — NOT user-facing.

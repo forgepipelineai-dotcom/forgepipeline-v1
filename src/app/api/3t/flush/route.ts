@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Flush queued 3T sends (called by 8am cron)
 // POST /api/3t/flush  (admin-only, authenticated via admin secret)
 

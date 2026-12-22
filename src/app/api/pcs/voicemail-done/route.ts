@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // Twilio <Record action> callback — silent acknowledgement
 import { NextResponse } from 'next/server';
 export async function POST() {

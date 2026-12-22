@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI - Twilio Webhook Handler
 // Processes: missed calls → instant AI text-back
 //            inbound SMS → AI conversation replies

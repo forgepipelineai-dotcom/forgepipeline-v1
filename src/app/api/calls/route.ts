@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/calls
 // Returns paginated ElevenLabs conversations for this org's agent.
 

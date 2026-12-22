@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — /api/messages
 // Internal + authenticated endpoint for SMS message logging and retrieval.
 // Called by Railway bridge with Bearer forgepipeline-hook-2026

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST /api/conference/whisper-action
 // Called by Twilio when Trevor presses a digit (or Gather times out).
 //

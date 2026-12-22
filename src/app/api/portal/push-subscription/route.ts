@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST  /api/portal/push-subscription — save a new push subscription (org-scoped)
 // DELETE /api/portal/push-subscription — remove a subscription by endpoint
 

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET/POST /api/settings
 // Returns and updates org settings + knowledge items.
 

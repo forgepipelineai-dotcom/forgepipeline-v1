@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // POST /api/portal/auth/register-device
 // Stores an opaque device token linked to a user ID.
 // Token is generated client-side (crypto.randomUUID), stored here server-side.

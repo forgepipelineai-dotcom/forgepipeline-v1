@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI - Leads API
 // CRUD for leads + AI scoring + GHL sync
 

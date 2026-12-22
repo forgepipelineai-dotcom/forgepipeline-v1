@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // Prevent static pre-render of API routes that use cookies/auth
+    serverComponentsExternalPackages: [],
+  },
+  output: undefined,
   async redirects() {
     return [
       // /auth/signup was used in early marketing; redirect to the real route

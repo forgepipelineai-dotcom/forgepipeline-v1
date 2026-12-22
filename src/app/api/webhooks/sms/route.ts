@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Inbound SMS Webhook
 // POST /api/webhooks/sms
 // Twilio posts here for every inbound SMS on configured lines.

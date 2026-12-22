@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/calls/[id]
 // Returns conversation detail with transcript and audio URL.
 

@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/dashboard
 // Returns real metrics from ElevenLabs + DB. No hardcoded samples.
 

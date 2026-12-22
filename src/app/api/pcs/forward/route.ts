@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // PCS call-forward failover endpoint
 // Twilio FallbackUrl — fires only if primary (forgepipeline.online) is unreachable.
 // Dials Trevor's cell. Number kept server-side only, never in public output.

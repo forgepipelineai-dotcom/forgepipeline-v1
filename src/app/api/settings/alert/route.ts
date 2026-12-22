@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — GET /api/settings/alert + PATCH /api/settings/alert
 // Per-org lead alert phone + SMS opt-in (security gate: 2026-12-18)
 // PATCH requires OWNER role.

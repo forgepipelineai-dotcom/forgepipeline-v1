@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Portal Stats API
 // GET /api/portal/stats
 // Returns aggregated metrics for the client portal home page

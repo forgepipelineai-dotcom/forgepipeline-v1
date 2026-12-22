@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Scripted TwiML Caller
 // GET /api/tara-caller?script=fp_roofing|fp_hvac|pcs_banner|after_hours|silent_pause
 // Used for real E2E tests: simulates a prospect with name, phone, job, address.

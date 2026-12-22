@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — /api/dashboard/metrics
 // Returns real metrics from DB when available; graceful empty-state fallback if DB unreachable.
 // NOTE: No fabricated statistics. All values are 0 or derived from real data.

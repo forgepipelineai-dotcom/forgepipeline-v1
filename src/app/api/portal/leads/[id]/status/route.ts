@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Portal Lead Status Update
 // PATCH /api/portal/leads/[id]/status
 

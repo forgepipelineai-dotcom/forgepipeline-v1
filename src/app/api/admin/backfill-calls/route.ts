@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // /api/admin/backfill-calls — REMOVED from HTTP surface
 // Backfill is now a local script: scripts/backfill-el-calls.ts
 // Run locally with the DB service key from Keychain, never via HTTP.

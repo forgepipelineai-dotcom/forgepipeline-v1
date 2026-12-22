@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Portal Lead Detail (safe)
 // GET /api/portal/leads/[id]
 //

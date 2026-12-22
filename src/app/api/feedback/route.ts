@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — POST /api/feedback
 // Saves feedback to Supabase + emails Trevor.
 

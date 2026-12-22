@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI - ElevenLabs Post-Call Webhook
 // POST /api/leads/webhook/elevenlabs
 //
