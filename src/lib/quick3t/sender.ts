@@ -71,7 +71,7 @@ function buildDemoLink(name?: string | null, trade?: string | null, look?: numbe
 // The link personalises (for=, trade=, avatar=) but the body never changes.
 function buildMessageBody(_firstName: string | null | undefined, demoLink: string): string {
   return [
-    `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,
+    `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers your missed calls, captures leads, and handles callers professionally. Try her here for yourself and see how she'd handle your customers:`,
     '',
     demoLink,
     '',

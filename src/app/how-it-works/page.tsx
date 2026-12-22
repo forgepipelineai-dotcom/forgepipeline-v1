@@ -5,7 +5,7 @@ import { MarketingFooter } from '@/components/marketing/Footer';
 
 export const metadata: Metadata = {
   title: 'How It Works — ForgePipeline AI',
-  description: 'See exactly how Tara, your AI employee, answers calls, qualifies roofing leads, and books jobs — 24/7.',
+  description: 'See exactly how Tara, your AI employee, answers calls and qualifies roofing leads, day or night.',
 };
 
 const BG = '#0B1220';

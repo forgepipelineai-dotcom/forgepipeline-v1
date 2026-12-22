@@ -87,7 +87,7 @@ function buildPreview(name: string, trade: string, look?: string): string {
   const demoLink = `https://forgepipelineai.com/tara?${demoParams.toString()}`;
 
   return [
-    `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers every call, books appointments and much more. Try her here for yourself and see how she'd handle your customers:`,
+    `Hello, this is ForgePipeline AI, and I would like to introduce you to TARA, The Automated Reception Agent. She answers your missed calls, captures leads, and handles callers professionally. Try her here for yourself and see how she'd handle your customers:`,
     '',
     demoLink,
     '',

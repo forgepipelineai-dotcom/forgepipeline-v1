@@ -1276,7 +1276,7 @@ export default function TaraPage() {
   }, []);
 
   const features = [
-    '📞 Answers every missed call 24/7 — never miss a lead',
+    '📞 Answers the calls you miss, day or night — never lose a lead',
     '🧠 Qualifies leads and captures job details automatically',
     '📋 Sends you instant summaries with transcripts',
     '📅 Books appointments directly into your calendar',
