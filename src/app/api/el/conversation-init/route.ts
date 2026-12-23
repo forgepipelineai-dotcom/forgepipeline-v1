@@ -31,7 +31,7 @@ function supaHeaders() {
   };
 }
 
-async function getOrgByAgent(agentId: string): Promise<{ id: string; name: string } | null> {
+async function getOrgByAgent(agentId: string): Promise<{ id: string; name: string; quotePricing: boolean } | null> {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) return null;
   const res = await fetch(
     `${SUPABASE_URL}/rest/v1/organizations?elevenLabsAgentId=eq.${encodeURIComponent(agentId)}&select=id,name,quotePricing&limit=1`,
