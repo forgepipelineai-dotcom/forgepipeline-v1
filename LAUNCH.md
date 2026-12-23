@@ -1,7 +1,36 @@
-# LAUNCH.md — Post-Dec-23 Launch Checklist
+# LAUNCH.md — Post-Gate Launch Checklist
 
 This file tracks tasks that are built but not yet wired to production.
-Complete after security gate sign-off on **Dec 23, 2026**.
+
+---
+
+## ⛔ Gate Status Update — Dec 22, 2026
+
+**Gate moved to Dec 26, 2026.** Original Dec 23 target missed. Reason:
+
+### What Failed (Dec 22 Round 1–2 Gate Evidence)
+
+**3a — Listed price:** PARTIAL PASS. Tara quoted the wrong tier ($89 standard instead of $124 full coverage). Root cause: price list had no descriptive item names; first-match heuristic picked standard instead of matching "full coverage" semantically. Fix: descriptive labels + semantic matching prompt, re-test on a trades org.
+
+**3b — Unlisted / HUMAN REQUIRED:** ✅ PASSED all rounds.
+
+**3c — request_approval tool:** FAIL in rounds 1–2, PASS in round 3.
+- Round 1 failure: tool's `org_id` field used `dynamic_variable: "org_id"` but EL requires the variable to be provisioned at conversation start. Error: `Missing required dynamic variables in tools: {'org_id'}`. All calls failed before connecting.
+- Round 2 failure: removed `org_id` dynamic var, but prompt instruction was too weak — LLM said the right words but did not invoke the tool. Tool_calls array empty.
+- Round 3 pass: Strengthened prompt to "MUST call request_approval BEFORE saying anything else" + set `agent_id` as constant_value in tool body. Tool fired. Approval `476244af` created in DB.
+- **Root cause confirmed:** Weak prompt + dynamic variable misconfiguration. Fix: mandatory phrasing + constant org identifier.
+
+**Additional issue (new — Dec 22 late):** Insurance orgs must NEVER quote premiums. This was not in scope for Dec 22 gate but is required before any real client onboards. Fix below.
+
+### What Was Fixed for Dec 26
+- `quotePricing` org-level setting (see below)
+- Descriptive price item names for trades
+- 3c mandatory tool invocation prompt
+- Proper root cause documented
+
+---
+
+Complete after security gate sign-off on **Dec 26, 2026**.
 
 ---
 

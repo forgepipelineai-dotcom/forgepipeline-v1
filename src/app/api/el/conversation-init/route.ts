@@ -34,11 +34,11 @@ function supaHeaders() {
 async function getOrgByAgent(agentId: string): Promise<{ id: string; name: string } | null> {
   if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) return null;
   const res = await fetch(
-    `${SUPABASE_URL}/rest/v1/organizations?elevenLabsAgentId=eq.${encodeURIComponent(agentId)}&select=id,name&limit=1`,
+    `${SUPABASE_URL}/rest/v1/organizations?elevenLabsAgentId=eq.${encodeURIComponent(agentId)}&select=id,name,quotePricing&limit=1`,
     { headers: supaHeaders() }
   ).catch(() => null);
   if (!res?.ok) return null;
-  const rows = await res.json() as Array<{ id: string; name: string }>;
+  const rows = await res.json() as Array<{ id: string; name: string; quotePricing: boolean }>;
   return rows[0] ?? null;
 }
 
@@ -126,6 +126,8 @@ export async function POST(request: NextRequest) {
   let companyName = 'our company';
   let approvedPrices = '';
   let orgId = '';
+  // pricing_policy: either 'ACTIVE' (Tara quotes) or 'NO_QUOTE' (Tara defers to agent)
+  let pricingPolicy = 'ACTIVE';
 
   if (agentId) {
     const org = await getOrgByAgent(agentId).catch(() => null);
@@ -133,13 +135,19 @@ export async function POST(request: NextRequest) {
       orgId = org.id;
       companyName = org.name;
 
-      const shopifyUrl = SHOPIFY_STORES[org.id];
-      if (shopifyUrl) {
-        // Fetch live from Shopify — always current
-        approvedPrices = await getShopifyPrices(shopifyUrl).catch(() => '');
+      // quotePricing=false means this is an insurance/tax/legal org — Tara NEVER quotes rates
+      if (org.quotePricing === false) {
+        pricingPolicy = 'NO_QUOTE';
+        approvedPrices = ''; // empty — Tara must not quote even if she somehow sees a price
       } else {
-        // Fallback to M1 DB for orgs without Shopify
-        approvedPrices = await getM1Prices(org.id).catch(() => '');
+        const shopifyUrl = SHOPIFY_STORES[org.id];
+        if (shopifyUrl) {
+          // Fetch live from Shopify — always current
+          approvedPrices = await getShopifyPrices(shopifyUrl).catch(() => '');
+        } else {
+          // Fallback to M1 DB for orgs without Shopify
+          approvedPrices = await getM1Prices(org.id).catch(() => '');
+        }
       }
     }
   }
@@ -149,6 +157,7 @@ export async function POST(request: NextRequest) {
       company_name: companyName,
       approved_prices: approvedPrices,
       org_id: orgId,
+      pricing_policy: pricingPolicy,
     },
   });
 }

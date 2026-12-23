@@ -2,7 +2,8 @@
 // Real org settings + knowledge items from DB.
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import { isTourActive, getTourStep } from '@/lib/tour-state';
 
 interface OrgSettings {
   id: string;
@@ -168,6 +169,12 @@ export default function SettingsPage() {
       });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
+      // Tour step 4: advance on successful save
+      if (isTourActive() && getTourStep() === 4) {
+        setTimeout(() => {
+          (window as Window & { fpAdvanceTour?: () => void }).fpAdvanceTour?.();
+        }, 600);
+      }
     } catch {
       // silent
     } finally {
@@ -329,7 +336,7 @@ export default function SettingsPage() {
               { label: 'Owner Cell (for Tara escalation)', key: 'ownerPhone' },
               { label: "Tara's AI Persona Name", key: 'aiPersona' },
             ].map(({ label, key }) => (
-              <label key={key} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label key={key} data-tour={key === 'name' ? 'business-name' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <span style={{ fontSize: 12, color: C.muted, fontWeight: 500 }}>{label}</span>
                 <input
                   type="text"

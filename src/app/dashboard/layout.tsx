@@ -4,7 +4,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { TourProvider } from '@/components/TourProvider';
+import { TourManager } from '@/components/TourManager';
 import { FeedbackButton } from '@/components/FeedbackButton';
 
 const NAV = [
@@ -129,7 +129,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [menuOpen]);
 
   return (
-    <TourProvider>
+    <TourManager>
     <div style={{
       display: 'flex', minHeight: '100vh', background: '#0B0D10',
       fontFamily: "'Inter', system-ui, -apple-system, sans-serif", color: '#F9FAFB',
@@ -238,12 +238,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <button
               onClick={() => (window as Window & { fpStartTour?: () => void }).fpStartTour?.()}
+              data-tour="tour-btn"
               style={{
                 background: 'none',
-                border: '1px solid #1E2229',
+                border: '1px solid #B87333',
                 borderRadius: 8,
                 padding: '6px 12px',
-                color: '#9CA3AF',
+                color: '#B87333',
                 fontSize: 12,
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -286,6 +287,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         * { -webkit-tap-highlight-color: transparent; }
       `}</style>
     </div>
-    </TourProvider>
+    </TourManager>
   );
 }

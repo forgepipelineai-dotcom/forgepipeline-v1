@@ -69,6 +69,10 @@ model Organization {
   businessHours Json? // { mon: { open: "08:00", close: "17:00" }, ... }
   afterHoursMsg String?
 
+  // Pricing policy — OFF for insurance, tax, legal, financial; ON for trades/services
+  // When OFF, Tara never quotes rates even if a price list exists.
+  quotePricing  Boolean @default(true)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
