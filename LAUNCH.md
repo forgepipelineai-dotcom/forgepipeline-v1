@@ -82,8 +82,16 @@ No additional wiring needed.
 
 ## ✅ Onboarding Tour
 
-**Status:** Built with Driver.js v1. Auto-starts on first login.
-No additional wiring needed after Dec 23.
+**Status:** Built with custom TourManager (6 action-gated steps). Auto-starts on first login.
+
+**Tour recordings (2026-12-23):**
+- Desktop (1280×800, 36s): `Trevor_HQ/04_Forge/Onboarding-Agent/tour-v2/desktop.webm`
+- Mobile (375×812, 20s): `Trevor_HQ/04_Forge/Onboarding-Agent/tour-v2/mobile.webm`
+- Recording script: `scripts/record-tour-runner.js`
+
+**Pending Trevor approval** before tour is officially approved for new users.
+
+**Known issue:** Mobile step 6 "Finish ✓" pinned off-screen at 375px. Fix: increase popover `bottom` pin calculation by ~60px.
 
 ---
 
