@@ -20,14 +20,14 @@ interface CheckStep {
 }
 
 // ─── Call Forwarding Cards ─────────────────────────────────────────────────────
-const CARRIERS = [
+const CARRIERS: Array<{
+  name: string;
+  verified: boolean;
+  steps?: string[];
+}> = [
   {
     name: 'AT&T',
-    icon: '🟠',
-    noAnswerCode: '**61*{TARA_NUMBER}**',
-    busyCode: '**67*{TARA_NUMBER}**',
-    allCallsCode: '*72{TARA_NUMBER}',
-    cancelCode: '*73',
+    verified: true,
     steps: [
       'Dial **61*+14709703015# to forward on no-answer',
       'Dial **67*+14709703015# to forward when busy',
@@ -36,31 +36,12 @@ const CARRIERS = [
     ],
   },
   {
-    name: 'Verizon (Sourced — not yet tested on a real phone)',
-    icon: '🔴',
-    noAnswerCode: '*71{TARA_NUMBER}',
-    allCallsCode: '*72{TARA_NUMBER}',
-    cancelCode: '*73',
-    steps: [
-      'Dial *71 + Tara number (+14709703015) for no-answer forward',
-      'Dial *72 + Tara number to forward all calls',
-      'Press Call/Send',
-      'To cancel: dial *73 and press Send',
-    ],
+    name: 'Verizon',
+    verified: false,
   },
   {
-    name: 'T-Mobile (Sourced — not yet tested on a real phone)',
-    icon: '🟣',
-    noAnswerCode: '**61*{TARA_NUMBER}#',
-    busyCode: '**67*{TARA_NUMBER}#',
-    allCallsCode: '**21*{TARA_NUMBER}#',
-    cancelCode: '##21#',
-    steps: [
-      'Dial **61*+14709703015# to forward on no-answer',
-      'Dial **67*+14709703015# to forward when busy',
-      'Or dial **21*+14709703015# to forward all calls',
-      'To cancel: dial ##21# and press Send',
-    ],
+    name: 'T-Mobile',
+    verified: false,
   },
 ];
 
@@ -76,32 +57,40 @@ function CallForwardingCards() {
       </div>
       {CARRIERS.map((c) => (
         <div key={c.name} style={{ background: '#0B0D10', border: `1px solid ${expanded === c.name ? C.copper : '#1E2229'}`, borderRadius: 12, overflow: 'hidden', transition: 'border-color 0.2s' }}>
-          <button
-            onClick={() => setExpanded(expanded === c.name ? null : c.name)}
-            style={{ width: '100%', background: 'none', border: 'none', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: C.text }}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 600 }}>
-              <span style={{ fontSize: 20 }}>{c.icon}</span>
-              {c.name}
-            </span>
-            <span style={{ color: '#6B7280', fontSize: 14 }}>{expanded === c.name ? '▴' : '▾'}</span>
-          </button>
-          {expanded === c.name && (
-            <div style={{ padding: '0 16px 16px', borderTop: '1px solid #1E2229' }}>
-              <p style={{ fontSize: 12, color: '#6B7280', margin: '12px 0 10px' }}>Follow these steps on your phone:</p>
-              <ol style={{ margin: 0, padding: '0 0 0 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {c.steps.map((step, i) => (
-                  <li key={i} style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>
-                    <code style={{ background: '#1E2229', borderRadius: 4, padding: '1px 5px', fontFamily: 'monospace', fontSize: 12, color: C.copper }}>
-                      {step.match(/\*[^\s]+/)?.[0] ?? ''}
-                    </code>
-                    {' '}{step.replace(/\*[^\s]+\s?/, '')}
-                  </li>
-                ))}
-              </ol>
-              <div style={{ marginTop: 14, padding: '8px 12px', background: '#13161C', borderRadius: 8, fontSize: 12, color: '#6B7280' }}>
-                ⏱ Calls should start routing to Tara within 2 minutes.
-              </div>
+          {c.verified ? (
+            // Verified carrier: expandable with steps
+            <>
+              <button
+                onClick={() => setExpanded(expanded === c.name ? null : c.name)}
+                style={{ width: '100%', background: 'none', border: 'none', padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', color: C.text }}
+              >
+                <span style={{ fontSize: 15, fontWeight: 600 }}>{c.name}</span>
+                <span style={{ color: '#6B7280', fontSize: 14 }}>{expanded === c.name ? '▴' : '▾'}</span>
+              </button>
+              {expanded === c.name && (
+                <div style={{ padding: '0 16px 16px', borderTop: '1px solid #1E2229' }}>
+                  <p style={{ fontSize: 12, color: '#6B7280', margin: '12px 0 10px' }}>Follow these steps on your phone:</p>
+                  <ol style={{ margin: 0, padding: '0 0 0 20px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {(c.steps ?? []).map((step, i) => (
+                      <li key={i} style={{ fontSize: 13, color: C.text, lineHeight: 1.5 }}>
+                        <code style={{ background: '#1E2229', borderRadius: 4, padding: '1px 5px', fontFamily: 'monospace', fontSize: 12, color: C.copper }}>
+                          {step.match(/\*[^\s]+/)?.[0] ?? ''}
+                        </code>
+                        {' '}{step.replace(/\*[^\s]+\s?/, '')}
+                      </li>
+                    ))}
+                  </ol>
+                  <div style={{ marginTop: 14, padding: '8px 12px', background: '#13161C', borderRadius: 8, fontSize: 12, color: '#6B7280' }}>
+                    Calls should start routing to Tara within 2 minutes.
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            // Unverified carrier: non-expandable, setup call message
+            <div style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 15, fontWeight: 600, color: C.text }}>{c.name}</span>
+              <span style={{ fontSize: 13, color: C.muted }}>We&apos;ll set this up together on your setup call.</span>
             </div>
           )}
         </div>
@@ -227,7 +216,7 @@ export default function HelpPage() {
 
         {/* Test call */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px 24px' }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>📞 Test Tara</h3>
+          <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>Test Tara</h3>
           <p style={{ color: C.muted, fontSize: 13, margin: '0 0 16px' }}>
             Call the test line to hear Tara&apos;s greeting and confirm call flow.
           </p>
@@ -250,7 +239,7 @@ export default function HelpPage() {
 
         {/* Support */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px 24px' }}>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>💬 Get Support</h3>
+          <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>Get Support</h3>
           <p style={{ color: C.muted, fontSize: 13, margin: '0 0 16px' }}>
             Questions about setup, Tara&apos;s responses, or your account?
           </p>
@@ -274,7 +263,7 @@ export default function HelpPage() {
 
         {/* Quick links */}
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px 24px' }}>
-          <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>🔗 Quick Links</h3>
+          <h3 style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>Quick Links</h3>
           {[
             { label: 'Dashboard', href: '/dashboard' },
             { label: 'View all calls', href: '/dashboard/calls' },
@@ -302,7 +291,7 @@ export default function HelpPage() {
 
       {/* Call Forwarding */}
       <div data-tour="call-forwarding" style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '24px 28px' }}>
-        <h2 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 700 }}>📲 Forward Your Calls to Tara</h2>
+        <h2 style={{ margin: '0 0 6px', fontSize: 18, fontWeight: 700 }}>Forward Your Calls to Tara</h2>
         <p style={{ color: C.muted, fontSize: 13, margin: '0 0 20px' }}>
           Set up call forwarding on your business line so Tara answers when you can&apos;t. Pick your carrier below.
         </p>

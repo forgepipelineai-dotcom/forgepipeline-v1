@@ -139,7 +139,7 @@ export default function CallDetailPage({ params }: { params: { id: string } }) {
               transition: 'all 0.15s',
             }}
           >
-            {callingBack ? '📞 Calling…' : '📲 Call Back'}
+            {callingBack ? 'Calling…' : 'Call Back'}
           </a>
 
           <select
@@ -174,7 +174,7 @@ export default function CallDetailPage({ params }: { params: { id: string } }) {
           </div>
         ) : (
           <div style={{ marginTop: 16, fontSize: 13, color: C.muted }}>
-            🔇 Audio not available for this call
+            Audio not available for this call
           </div>
         )}
       </div>

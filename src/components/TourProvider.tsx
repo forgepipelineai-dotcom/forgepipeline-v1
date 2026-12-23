@@ -34,7 +34,7 @@ function TourCompletionCard({ onClose }: { onClose: () => void }) {
           boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
         }}
       >
-        <div style={{ fontSize: 48, marginBottom: 16 }}>🎉</div>
+
         <h2 style={{ margin: '0 0 12px', fontSize: 22, fontWeight: 800, color: '#F9FAFB' }}>
           You&apos;re all set.
         </h2>

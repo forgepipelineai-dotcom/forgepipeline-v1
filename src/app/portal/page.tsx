@@ -816,7 +816,7 @@ function LeadDetailSheet({
             onClick={handleCallBack}
             style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, width: '100%', background: 'linear-gradient(135deg, #B87333, #F97316)', border: 'none', borderRadius: 12, color: 'white', fontFamily: 'Manrope,sans-serif', fontWeight: 800, fontSize: 16, padding: '14px 20px', cursor: 'pointer', marginBottom: 12 }}
           >
-            📞 Call back {lead.name ? lead.name.split(' ')[0] : ''}
+            Call back {lead.name ? lead.name.split(' ')[0] : ''}
           </button>
 
           {/* Secondary action buttons */}
@@ -2073,7 +2073,7 @@ export default function PortalPage() {
           .then((r) => r.json())
           .then((d) => setStats(d))
           .catch(() => {});
-        showToast(`🎉 Won! ${fmtMoney(amount)} added to this month`);
+        showToast(`Won! ${fmtMoney(amount)} added to this month`);
       }
     } catch {
       showToast('Failed to mark as won');

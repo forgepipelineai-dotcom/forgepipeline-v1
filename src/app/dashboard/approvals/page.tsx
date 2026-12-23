@@ -158,7 +158,7 @@ function ApprovalCard({
       {/* Meta */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: C.muted, marginBottom: canDecide ? 14 : 0 }}>
         <span>Requested {formatTime(req.createdAt)}</span>
-        {req.phone && <span>📞 {req.phone}</span>}
+        {req.phone && <span>{req.phone}</span>}
         {req.expiresAt && req.status === 'PENDING' && !expired && (
           <span>Expires {formatTime(req.expiresAt)}</span>
         )}
@@ -362,7 +362,7 @@ export default function ApprovalsPage() {
             <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ background: '#374151', color: '#fff', borderRadius: 6, padding: '2px 8px', fontSize: 11, fontWeight: 700 }}>Other</span>
-                <span style={{ fontSize: 10, background: 'rgba(184,115,51,0.2)', color: C.copper, border: `1px solid rgba(184,115,51,0.4)`, borderRadius: 4, padding: '1px 5px', fontWeight: 600 }}>🎓 Sample</span>
+                <span style={{ fontSize: 10, background: 'rgba(184,115,51,0.2)', color: C.copper, border: `1px solid rgba(184,115,51,0.4)`, borderRadius: 4, padding: '1px 5px', fontWeight: 600 }}>Sample</span>
               </div>
               <StatusBadge status={tourApprovalStatus} expired={false} />
             </div>
@@ -371,7 +371,7 @@ export default function ApprovalsPage() {
             </p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 12, color: C.muted, marginBottom: 14 }}>
               <span>Requested just now</span>
-              <span>📞 555-555-0101</span>
+              <span>555-555-0101</span>
             </div>
             {tourApprovalStatus === 'PENDING' && (
               <div style={{ display: 'flex', gap: 10 }}>

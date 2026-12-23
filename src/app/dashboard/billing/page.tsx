@@ -176,7 +176,7 @@ export default function BillingPage() {
           }}
         >
           <span style={{ color: C.amber, fontSize: 14, fontWeight: 600 }}>
-            ⏳ Trial ends in {trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''} — upgrade to keep Tara active
+            Trial ends in {trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''} — upgrade to keep Tara active
           </span>
         </div>
       )}

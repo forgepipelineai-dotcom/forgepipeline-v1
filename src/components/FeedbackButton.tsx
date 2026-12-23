@@ -86,7 +86,6 @@ export function FeedbackButton() {
           (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 16px rgba(184,115,51,0.4)';
         }}
       >
-        <span style={{ fontSize: 15 }}>💬</span>
         Feedback
       </button>
 
@@ -118,7 +117,7 @@ export function FeedbackButton() {
           >
             {submitted ? (
               <div style={{ textAlign: 'center', padding: '12px 0' }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>✅</div>
+                <div style={{ marginBottom: 12 }}></div>
                 <p style={{ margin: 0, fontWeight: 700, color: '#F9FAFB', fontSize: 16 }}>
                   Feedback sent!
                 </p>
@@ -130,7 +129,7 @@ export function FeedbackButton() {
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
                   <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: '#F9FAFB' }}>
-                    💬 Leave feedback
+                    Leave feedback
                   </h2>
                   <button
                     onClick={() => setOpen(false)}

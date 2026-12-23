@@ -81,7 +81,16 @@ export default function CallsPage() {
   const [tourMode, setTourMode] = useState(false);
 
   useEffect(() => {
-    setTourMode(isTourActive() && getTourStep() === 0);
+    const update = () => setTourMode(isTourActive() && getTourStep() === 0);
+    update();
+    // Re-check when tour starts or step changes (fpStartTour may be called
+    // after this component has already mounted on the same page)
+    window.addEventListener('fp-tour-start', update);
+    window.addEventListener('fp-tour-step-change', update);
+    return () => {
+      window.removeEventListener('fp-tour-start', update);
+      window.removeEventListener('fp-tour-step-change', update);
+    };
   }, []);
 
   const loadCalls = useCallback(async () => {
@@ -177,7 +186,6 @@ export default function CallsPage() {
           </div>
         ) : calls.length === 0 && !tourMode ? (
           <div style={{ padding: '48px 24px', textAlign: 'center', color: C.muted, fontSize: 14 }}>
-            <div style={{ fontSize: 40, marginBottom: 12 }}>📞</div>
             <p style={{ margin: 0, fontWeight: 600 }}>No calls yet</p>
             <p style={{ margin: '8px 0 0', fontSize: 13 }}>
               Once Tara starts answering calls, they&apos;ll appear here with full transcripts.
@@ -222,7 +230,7 @@ export default function CallsPage() {
                     <td style={{ padding: '14px 20px', color: C.text }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <span style={{ fontFamily: 'monospace', fontSize: 13 }}>Maria Lopez</span>
-                        <span style={{ fontSize: 10, background: 'rgba(184,115,51,0.2)', color: C.copper, border: `1px solid rgba(184,115,51,0.4)`, borderRadius: 4, padding: '1px 5px', fontWeight: 600 }}>🎓 Sample</span>
+                        <span style={{ fontSize: 10, background: 'rgba(184,115,51,0.2)', color: C.copper, border: `1px solid rgba(184,115,51,0.4)`, borderRadius: 4, padding: '1px 5px', fontWeight: 600 }}>Sample</span>
                       </div>
                       <div style={{ fontSize: 11, color: C.muted, fontFamily: 'monospace' }}>+15555550101</div>
                     </td>

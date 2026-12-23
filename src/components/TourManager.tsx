@@ -135,31 +135,40 @@ function Popover({ step, def, rect, onBack, onNext, onSkip }: PopoverProps) {
   if (rect) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    // Last step has an extra "🎉 You're set" card — it renders ~60px taller than others.
-    // Use accurate estimates to avoid the mobile bottom-pin clipping the Finish button.
+    // Last step has the "You're set" card — renders taller than other steps.
     const popH = isLast
       ? (expanded ? 320 : 240)
       : (expanded ? 220 : 160);
     const popW = Math.min(340, vw * 0.9);
 
-    // Try to place below element
-    let top = rect.bottom + 12;
-    let left = Math.max(12, Math.min(rect.left, vw - popW - 12));
+    let top: number;
+    let left: number;
 
-    // If too close to bottom, place above
-    if (top + popH > vh - 12) {
-      top = Math.max(12, rect.top - popH - 12);
-    }
-
-    // Mobile: pin to bottom with generous margin so buttons are never clipped
     if (vw < 500) {
+      // Mobile: pin to bottom with enough margin so buttons are never clipped
       top = Math.max(12, vh - popH - 48);
       left = (vw - popW) / 2;
+    } else if (rect.height > vh * 0.4) {
+      // Tall target element (fills most of viewport) — center popover vertically
+      top = Math.max(12, Math.round((vh - popH) / 2));
+      left = Math.max(12, Math.min(rect.left, vw - popW - 12));
+    } else {
+      // Try below element first
+      top = rect.bottom + 12;
+      left = Math.max(12, Math.min(rect.left, vw - popW - 12));
+      // If it overflows bottom, flip above
+      if (top + popH > vh - 12) {
+        top = Math.max(12, rect.top - popH - 12);
+      }
     }
+
+    // Final clamp: never let the popover overflow the viewport
+    top = Math.min(top, vh - popH - 12);
+    top = Math.max(top, 12);
 
     popoverStyle.top = top;
     popoverStyle.left = left;
-    // Safety net: never allow popover to overflow viewport
+    // Safety net: cap height so it can never overflow even if popH estimate is off
     popoverStyle.maxHeight = `${vh - top - 12}px`;
     popoverStyle.overflowY = 'auto';
   } else {
@@ -210,7 +219,7 @@ function Popover({ step, def, rect, onBack, onNext, onSkip }: PopoverProps) {
       {/* Final step extra content */}
       {isLast && (
         <div style={{ marginTop: 10, padding: '10px 12px', background: '#0B0D10', borderRadius: 8, border: `1px solid ${C.border}`, fontSize: 12, color: C.muted }}>
-          🎉 You&apos;re set. Questions? Tap <span style={{ color: C.copper }}>Feedback</span>.
+          You&apos;re set. Tap <span style={{ color: C.copper }}>Feedback</span> with any questions.
         </div>
       )}
 
@@ -451,6 +460,8 @@ export function TourManager({ children }: { children: React.ReactNode }) {
     resetTour();
     setActive(true);
     setStep(0);
+    // Notify page-level components (e.g. calls page tourMode state)
+    window.dispatchEvent(new Event('fp-tour-start'));
     router.push('/dashboard/calls');
   }, [removeHighlight, router]);
 
@@ -514,7 +525,7 @@ export function TourCompletionCard({ onClose }: { onClose: () => void }) {
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.75)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div style={{ background: C.surface, border: `1px solid ${C.copper}`, borderRadius: 20, padding: '40px 36px', maxWidth: 420, width: '100%', textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,0.6)' }}>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>🎉</div>
+
         <h2 style={{ margin: '0 0 12px', fontSize: 22, fontWeight: 800, color: C.text }}>You&apos;re all set.</h2>
         <p style={{ margin: '0 0 28px', fontSize: 15, color: C.muted, lineHeight: 1.6 }}>Tara&apos;s ready to answer. Every missed call will land right here.</p>
         <button onClick={() => { onClose(); router.push('/dashboard/calls'); }} style={{ background: C.copper, color: '#0B0D10', border: 'none', borderRadius: 10, padding: '12px 28px', fontSize: 15, fontWeight: 700, cursor: 'pointer', width: '100%', marginBottom: 12 }}>

@@ -126,7 +126,7 @@ export default function TourSampleCallPage() {
         alignItems: 'center',
         gap: 8,
       }}>
-        🎓 Sample lead — tour mode · No real data is shown or stored
+        Sample lead — tour mode · No real data is shown or stored
       </div>
 
       {/* Header card */}
@@ -161,7 +161,7 @@ export default function TourSampleCallPage() {
               transition: 'all 0.15s',
             }}
           >
-            📲 Call Back
+            Call Back
           </button>
 
           <select
@@ -185,7 +185,7 @@ export default function TourSampleCallPage() {
 
         {/* No audio in tour mode */}
         <div style={{ marginTop: 16, fontSize: 13, color: C.muted }}>
-          🔇 Audio not available in tour mode
+          Audio not available in tour mode
         </div>
       </div>
 

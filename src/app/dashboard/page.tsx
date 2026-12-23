@@ -257,7 +257,7 @@ export default function DashboardPage() {
           }}
         >
           <span style={{ color: C.amber, fontSize: 14 }}>
-            ⏳ Trial ends in <strong>{trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''}</strong>
+            Trial ends in <strong>{trialDaysLeft} day{trialDaysLeft !== 1 ? 's' : ''}</strong>
           </span>
           <a href="/dashboard/billing" style={{ color: C.copper, fontSize: 13, fontWeight: 600, textDecoration: 'none' }}>
             Upgrade now →
@@ -316,7 +316,7 @@ export default function DashboardPage() {
 
       {/* Est. revenue tooltip note */}
       <p style={{ fontSize: 12, color: C.muted, marginTop: -12 }}>
-        ℹ️ <em>Est. revenue recovered</em> is estimated based on your average job value setting.
+        <em>Est. revenue recovered</em> is estimated based on your average job value setting.
         <a href="/dashboard/settings" style={{ color: C.copper, marginLeft: 6, textDecoration: 'none' }}>
           Update avg job value →
         </a>
