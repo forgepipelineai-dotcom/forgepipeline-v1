@@ -95,4 +95,30 @@ No additional wiring needed.
 
 ---
 
-_Last updated: 2026-12-21 by Rune (subagent: insurance-onboarding-build)_
+---
+
+## 🔴 AZ Invite — First Customer Onboarding
+
+**Status:** 🔴 HOLD — do not execute until ALL 3 gates pass  
+**Runbook:** `AZ-INVITE-RUNBOOK.md` (full steps, exact SMS text, email draft, smoke-check)
+
+### Gates
+1. Gate Dec 26 PASS (Kaz + Claude reviewed)
+2. Claude approves tour videos + 3 portal fixes
+3. Trevor supplies: AZ first name, email, agency name, carrier, hours, lines of insurance
+
+### What fires when gates pass
+- Create prod org (STARTER / TRIAL / quotePricing OFF)
+- Seed carrier + lines of insurance as CONTEXT knowledge items
+- Supabase invite with 7-day expiry (not default 24h)
+- Pre-create app User record (so callback routes to dashboard, not onboarding)
+- TEXT Trevor's cell × 2: label + copy-paste message for AZ
+- EMAIL Trevor the forwarding-ready welcome email (Tara header image)
+
+### Do NOT
+- Text or email AZ directly
+- Send anything before all gates pass
+
+---
+
+_Last updated: 2026-12-23 by Rune_
