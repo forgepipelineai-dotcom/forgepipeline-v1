@@ -86,12 +86,13 @@ No additional wiring needed.
 
 **Tour recordings (2026-12-23):**
 - Desktop (1280×800, 36s): `Trevor_HQ/04_Forge/Onboarding-Agent/tour-v2/desktop.webm`
-- Mobile (375×812, 20s): `Trevor_HQ/04_Forge/Onboarding-Agent/tour-v2/mobile.webm`
+- Mobile 375px (375×812, 35s): `Trevor_HQ/04_Forge/Onboarding-Agent/tour-v2/mobile-375.webm` — step-6 fix verified ✅
+- Mobile 320px (320×568, 34s): `Trevor_HQ/04_Forge/Onboarding-Agent/tour-v2/mobile-320.webm` — smallest common viewport ✅
 - Recording script: `scripts/record-tour-runner.js`
 
-**Pending Trevor approval** before tour is officially approved for new users.
+**Pending Claude review** (Gate 2 on Dec 26). Trevor approved the tour flow on Dec 22.
 
-**Known issue:** Mobile step 6 "Finish ✓" pinned off-screen at 375px. Fix: increase popover `bottom` pin calculation by ~60px.
+**Fix applied 2026-12-23:** `TourManager.tsx` — accurate `popH` for last step (240px not 160px), mobile bottom margin 48px, `maxHeight` safety net. All 6 steps complete at 375px + 320px.
 
 ---
 
