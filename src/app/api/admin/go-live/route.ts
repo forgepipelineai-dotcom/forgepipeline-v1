@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
+import { prisma } from '@/lib/db/client';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -34,15 +35,23 @@ export async function POST(req: NextRequest) {
     metadata: { orgId, plan: 'founding' },
   });
 
-  // Mark org live in DB
+  const liveAt = new Date();
+  const trialEndsAt = new Date(trialEnd * 1000);
+
+  // Mark org live in DB (Supabase direct + Prisma for trialEndsAt)
   await sb.from('organizations').update({
-    wentLiveAt: new Date().toISOString(),
+    wentLiveAt: liveAt.toISOString(),
     stripeSubscriptionId: subscription.id,
   }).eq('id', orgId);
 
+  await prisma.organization.update({
+    where: { id: orgId },
+    data: { trialEndsAt, planStatus: 'TRIAL' },
+  });
+
   return NextResponse.json({
     ok: true,
-    wentLiveAt: new Date().toISOString(),
+    wentLiveAt: liveAt.toISOString(),
     stripeSubscriptionId: subscription.id,
     billingStartsAt: new Date(trialEnd * 1000).toISOString(),
     billingStartsFormatted: new Date(trialEnd * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }),

@@ -135,7 +135,11 @@ function Popover({ step, def, rect, onBack, onNext, onSkip }: PopoverProps) {
   if (rect) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
-    const popH = expanded ? 220 : 160;
+    // Last step has an extra "🎉 You're set" card — it renders ~60px taller than others.
+    // Use accurate estimates to avoid the mobile bottom-pin clipping the Finish button.
+    const popH = isLast
+      ? (expanded ? 320 : 240)
+      : (expanded ? 220 : 160);
     const popW = Math.min(340, vw * 0.9);
 
     // Try to place below element
@@ -147,14 +151,17 @@ function Popover({ step, def, rect, onBack, onNext, onSkip }: PopoverProps) {
       top = Math.max(12, rect.top - popH - 12);
     }
 
-    // Mobile: pin to bottom
+    // Mobile: pin to bottom with generous margin so buttons are never clipped
     if (vw < 500) {
-      top = vh - popH - 24;
+      top = Math.max(12, vh - popH - 48);
       left = (vw - popW) / 2;
     }
 
     popoverStyle.top = top;
     popoverStyle.left = left;
+    // Safety net: never allow popover to overflow viewport
+    popoverStyle.maxHeight = `${vh - top - 12}px`;
+    popoverStyle.overflowY = 'auto';
   } else {
     // Fallback: center
     popoverStyle.top = '50%';

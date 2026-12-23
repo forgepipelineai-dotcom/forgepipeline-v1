@@ -103,9 +103,9 @@ No additional wiring needed.
 **Runbook:** `AZ-INVITE-RUNBOOK.md` (full steps, exact SMS text, email draft, smoke-check)
 
 ### Gates
-1. Gate Dec 26 PASS (Kaz + Claude reviewed)
-2. Claude approves tour videos + 3 portal fixes
-3. Trevor supplies: AZ first name, email, agency name, carrier, hours, lines of insurance
+1. **Gate Dec 26 PASS** — Rune runs 15 test calls; Kaz + Claude review
+2. **Claude approves** tour recordings + 3 portal fixes (Trevor already approved the flow)
+3. **Trevor supplies** AZ’s: first name, email, agency name, carrier, hours, lines of insurance
 
 ### What fires when gates pass
 - Create prod org (STARTER / TRIAL / quotePricing OFF)
