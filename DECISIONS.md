@@ -87,3 +87,23 @@
 **Check added:** Recording script now verifies SSO is ON before proceeding. See `scripts/check-sso-before-record.sh`.
 
 ---
+
+## Security Incident: Stripe Test Key Transmitted via Email (2026-12-23 ~21:59 EST)
+
+**What happened:** Trevor manually composed an email from `forgepipelineai@gmail.com` to `trevordgreen33@gmail.com` with subject "secret key", addressed to Rune, containing the full new Stripe test secret key (`sk_test_...xIiS`) in the email body. The intent was to deliver the rotated key to me after the Stripe dashboard rotation completed.
+
+**Who sent it:** Trevor (manually, via Gmail web UI). I did not send it. I read the key from the sent email at Trevor's direction ("i sent an email with the secret key") and stored it in Keychain + Vercel env without echoing it to chat.
+
+**What was done:**
+- Key stored in Keychain (`stripe-test-secret-key`) without printing it in chat ✅
+- Vercel Preview + Development envs updated ✅
+- Email deleted from forgepipelineai Sent folder ✅ (moved to Trash, 2026-12-23 ~22:43 EST)
+- trevordgreen33@gmail.com inbox: email likely still present there — Trevor should delete it manually
+
+**Rule locked from this point forward:**
+- Secrets (API keys, tokens, passwords, 2FA codes) NEVER go in email, chat, Telegram, or any file outside macOS Keychain, regardless of who is sending or receiving.
+- If a secret needs to be delivered to Rune: use the Keychain directly on the Mac mini (security add-generic-password). No email, no chat message, no file.
+- This applies to test keys, staging keys, and any credential — not just production secrets.
+- If Rune needs a secret and can't retrieve it from Keychain, the correct path is: Trevor adds it to Keychain, then Rune reads it via exec.
+
+---
