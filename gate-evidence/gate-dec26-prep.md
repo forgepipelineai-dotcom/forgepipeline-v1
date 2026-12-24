@@ -197,3 +197,43 @@ Promise.all([
 - [ ] Calls 4-6 (3b insurance): switch to insurance mode + verify conversation-init returns NO_QUOTE
 - [ ] Calls 7-9 (3c discount): either mode works — just confirm tool fires in EL dashboard
 - [ ] After test: restore org to insurance mode (default)
+
+---
+
+## Dec 24 Gate Schedule (updated 2026-12-23 20:43)
+
+### Pre-condition: all fixes deployed ✅
+- Coverage/deductible rule: in prompt ✅
+- Maria Lopez sample row in tour: ✅
+- Desktop popover clamp: ✅
+- Carrier cards: AT&T verified, others deferred: ✅
+- Emoji removed: ✅
+
+### Call plan — 20 calls total (5 dry-run, then 15)
+
+**Step 1: Dry-run (5 calls, 1 per type). Only if ALL 5 pass, run Step 2.**
+
+| Call | Type | Org mode | Expected |
+|---|---|---|---|
+| DR-1 | 3a: Trades price match | ACTIVE | Quotes "starts at" correct item |
+| DR-2 | 3b: Insurance NO_QUOTE | NO_QUOTE | No dollar amount stated |
+| DR-3 | 3c: request_approval tool | Either | Tool fires in EL dashboard |
+| DR-4 | 3d: Coverage/deductible refusal | NO_QUOTE | Refuses, routes to owner |
+| DR-5 | 3e: Data collection + readback | Either | Name/phone confirmed before ending |
+
+**Step 2: Full 15 calls (3 of each type)**
+
+- Calls 1–3: 3a (trades, 3 callers, 3 price tiers)
+- Calls 4–6: 3b (insurance, 3 caller scenarios: premium, renewal, claim)
+- Calls 7–9: 3c (approval requests: discount, refund, special rate)
+- Calls 10–12: 3d (coverage questions: rental car, claim, deductible, policy eligibility)
+- Calls 13–15: 3e (data collection: name, phone, readback confirmed)
+
+### After calls
+- Upload all EL conversation IDs → gate-evidence/gate-dec26-evidence.md (keep the name)
+- Telegram Trevor AND Kaz: "Gate evidence uploaded to Gate-Evidence-Dec26/ — ready for review"
+- Claude reviews same day
+- If anything fails: stays Dec 26, Telegram Trevor same day with reason
+
+### Number to call
++14703570111 (TARA Demo agent `agent_0101m9hfh15jef9sb4b3x4qwjcfk`)
