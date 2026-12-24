@@ -92,6 +92,8 @@ model Organization {
   knowledgeItems   KnowledgeItem[]
   approvalRequests ApprovalRequest[]
   auditLogs        AuditLog[]
+  inviteTokens     InviteToken[]
+  a2pSubmission    A2pSubmission?
 
   @@map("organizations")
 }
@@ -701,6 +703,65 @@ model ApprovalRequest {
   @@index([organizationId, status])
   @@index([organizationId, createdAt])
   @@map("approval_requests")
+}
+
+// ─────────────────────────────────────────────
+// INVITE TOKENS (Single-use personal sign-up links)
+// ─────────────────────────────────────────────
+model InviteToken {
+  id         String    @id @default(cuid())
+  token      String    @unique
+  orgId      String
+  email      String?   // pre-filled if known, null = any email
+  expiresAt  DateTime  @default(dbgenerated("now() + interval '7 days'"))
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@map("invite_tokens")
+}
+
+// ─────────────────────────────────────────────
+// EMAIL VERIFY CODES (6-digit, 10-min TTL)
+// ─────────────────────────────────────────────
+model EmailVerifyCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime @default(dbgenerated("now() + interval '10 minutes'"))
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@map("email_verify_codes")
+}
+
+// ─────────────────────────────────────────────
+// A2P SUBMISSIONS (10DLC compliance info)
+// ─────────────────────────────────────────────
+model A2pSubmission {
+  id               String   @id @default(cuid())
+  orgId            String   @unique
+  legalName        String?
+  businessType     String?  // sole_proprietor | llc | corporation | partnership
+  ein              String?
+  address          String?
+  city             String?
+  state            String?
+  zip              String?
+  website          String?
+  contactEmail     String?
+  carrier          String?
+  linesOfInsurance String[]
+  status           String   @default("pending") // pending | submitted | approved | rejected
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@map("a2p_submissions")
 }
 
 // Durable idempotency store for inbound webhooks.
