@@ -36,6 +36,7 @@ function OutcomePill({ outcome }: { outcome: string }) {
     Connected: { bg: '#1E3A5F', color: '#60A5FA' },
     'No Answer': { bg: '#1F2937', color: '#9CA3AF' },
     Ended: { bg: '#1F2937', color: '#9CA3AF' },
+    Spam: { bg: '#1F2937', color: '#9CA3AF' },
   };
   const s = map[outcome] ?? { bg: '#1F2937', color: '#9CA3AF' };
   return (

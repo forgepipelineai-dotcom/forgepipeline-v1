@@ -99,7 +99,8 @@ export function deriveOutcome(conv: ElevenConversation): string {
 
   if (title.includes('booked') || title.includes('appointment') || title.includes('scheduled')) return 'Booked';
   if (title.includes('qualified') || title.includes('quote') || title.includes('estimate') || title.includes('price')) return 'Qualified';
-  if (title.includes('spam') || title.includes('promotional') || title.includes('silence') || title.includes('no user') || title.includes('silent')) return 'No Answer';
+  if (title.includes('spam') || title.includes('promotional') || title.includes('solicitation') || title.includes('robocall') || title.includes('automated call') || title.includes('does not accept sales')) return 'Spam';
+  if (title.includes('silence') || title.includes('no user') || title.includes('silent')) return 'No Answer';
   if (reason.includes('timeout') || reason.includes('no input')) return 'No Answer';
   if (conv.call_successful === 'success' && conv.call_duration_secs > 60) return 'Qualified';
   if (conv.call_successful === 'success') return 'Connected';
