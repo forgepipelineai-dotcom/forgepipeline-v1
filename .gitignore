@@ -41,3 +41,4 @@ vercel.json
 .env.local.secret
 .env.local.real
 .env.production.real
+scripts/gate-dry-run.sh
