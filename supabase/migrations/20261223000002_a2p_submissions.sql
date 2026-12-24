@@ -34,3 +34,8 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER a2p_submissions_updated_at
   BEFORE UPDATE ON a2p_submissions
   FOR EACH ROW EXECUTE FUNCTION update_a2p_submissions_updated_at();
+
+-- Grants
+GRANT ALL ON public.a2p_submissions TO service_role;
+ALTER TABLE public.a2p_submissions ENABLE ROW LEVEL SECURITY;
+CREATE POLICY service_role_all ON public.a2p_submissions FOR ALL TO service_role USING (true);

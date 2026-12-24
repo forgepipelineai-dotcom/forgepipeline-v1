@@ -25,3 +25,11 @@ CREATE TABLE IF NOT EXISTS email_verify_codes (
 );
 
 CREATE INDEX IF NOT EXISTS email_verify_codes_email_idx ON email_verify_codes(email);
+
+-- Grants
+GRANT ALL ON public.invite_tokens TO service_role;
+GRANT ALL ON public.email_verify_codes TO service_role;
+ALTER TABLE public.invite_tokens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.email_verify_codes ENABLE ROW LEVEL SECURITY;
+CREATE POLICY service_role_all ON public.invite_tokens FOR ALL TO service_role USING (true);
+CREATE POLICY service_role_all ON public.email_verify_codes FOR ALL TO service_role USING (true);
