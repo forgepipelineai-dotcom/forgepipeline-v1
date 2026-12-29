@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import Stripe from 'stripe';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
-const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+function getSb() { return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!); }
 
 export async function POST(req: NextRequest) {
   const body = await req.text();
@@ -31,10 +31,10 @@ export async function POST(req: NextRequest) {
     });
 
     // Find org by stripeCustomerId and save PM
-    const { data: org } = await sb.from('organizations')
+    const { data: org } = await getSb().from('organizations')
       .select('id').eq('stripeCustomerId', customerId).single();
     if (org) {
-      await sb.from('organizations').update({
+      await getSb().from('organizations').update({
         stripePaymentMethodId: pmId,
         savedCardAt: new Date().toISOString(),
       }).eq('id', org.id);

@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
   const { orgId } = await req.json().catch(() => ({}));
   if (!orgId) return NextResponse.json({ error: 'orgId required' }, { status: 400 });
 
-  const { data: org } = await sb.from('organizations')
+  const { data: org } = await getSb().from('organizations')
     .select('id, name, stripeCustomerId, stripePaymentMethodId, stripeSubscriptionId, wentLiveAt')
     .eq('id', orgId).single();
 
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   const trialEndsAt = new Date(trialEnd * 1000);
 
   // Mark org live in DB (Supabase direct + Prisma for trialEndsAt)
-  await sb.from('organizations').update({
+  await getSb().from('organizations').update({
     wentLiveAt: liveAt.toISOString(),
     stripeSubscriptionId: subscription.id,
   }).eq('id', orgId);

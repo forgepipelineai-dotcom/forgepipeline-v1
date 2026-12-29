@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   const { orgId } = await req.json().catch(() => ({}));
   if (!orgId) return NextResponse.json({ error: 'orgId required' }, { status: 400 });
 
-  const { data: org } = await sb.from('organizations')
+  const { data: org } = await getSb().from('organizations')
     .select('id, name, stripeCustomerId').eq('id', orgId).single();
   if (!org) return NextResponse.json({ error: 'Org not found' }, { status: 404 });
 
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (!customerId) {
     const customer = await stripe.customers.create({ name: org.name, metadata: { orgId } });
     customerId = customer.id;
-    await sb.from('organizations').update({ stripeCustomerId: customerId }).eq('id', orgId);
+    await getSb().from('organizations').update({ stripeCustomerId: customerId }).eq('id', orgId);
   }
 
   // Setup-mode checkout session — $0, saves card only
