@@ -1,3 +1,4 @@
+export const dynamic = 'force-dynamic';
 // ForgePipeline AI — Business Owner Login
 // Used by middleware when unauthenticated users hit /dashboard or /onboarding.
 // This is NOT /portal/login (customer-facing portal).
