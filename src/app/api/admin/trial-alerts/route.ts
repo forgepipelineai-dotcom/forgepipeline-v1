@@ -5,7 +5,10 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+// createClient called inside GET() so env vars are available at request time, not build time
+function getSb() {
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+}
 
 async function sendTelegram(msg: string) {
   await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
@@ -20,7 +23,7 @@ export async function GET() {
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
   // Orgs with saved card but no go-live for 30+ days
-  const { data: stalled } = await sb.from('organizations')
+  const { data: stalled } = await getSb().from('organizations')
     .select('id, name, savedCardAt, wentLiveAt')
     .not('stripePaymentMethodId', 'is', null)
     .is('wentLiveAt', null)

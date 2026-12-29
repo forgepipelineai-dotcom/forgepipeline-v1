@@ -8,7 +8,7 @@ import Stripe from 'stripe';
 import { prisma } from '@/lib/db/client';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2023-10-16' });
-const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+function getSb() { return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!); }
 
 const FOUNDING_PRICE_ID = process.env.STRIPE_FOUNDING_PRICE_ID!; // price_1UnXjBP...
 
