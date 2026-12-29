@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your ForgePipeline sign-up link</title>
+<style>
+  body { margin: 0; padding: 0; background: #f4f4f4; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; }
+  .wrapper { max-width: 600px; margin: 0 auto; background: #ffffff; }
+  .header-img { width: 100%; display: block; }
+  .body { padding: 40px 48px; }
+  .greeting { font-size: 22px; font-weight: 700; color: #0B1321; margin: 0 0 16px; }
+  p { font-size: 16px; line-height: 1.6; color: #374151; margin: 0 0 20px; }
+  .cta-btn {
+    display: inline-block;
+    background: #B87333;
+    color: #ffffff !important;
+    text-decoration: none;
+    font-size: 17px;
+    font-weight: 700;
+    padding: 16px 36px;
+    border-radius: 6px;
+    margin: 8px 0 32px;
+  }
+  .steps { background: #f9fafb; border-radius: 8px; padding: 24px 28px; margin: 0 0 28px; }
+  .steps h3 { font-size: 14px; font-weight: 700; color: #6B7280; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 16px; }
+  .step { display: flex; align-items: flex-start; margin-bottom: 14px; }
+  .step-num { background: #B87333; color: #fff; font-size: 13px; font-weight: 700; border-radius: 50%; width: 24px; height: 24px; min-width: 24px; display: inline-block; text-align: center; line-height: 24px; margin-right: 14px; margin-top: 1px; }
+  .step-text { font-size: 15px; color: #374151; line-height: 1.5; }
+  .divider { border: none; border-top: 1px solid #E5E7EB; margin: 28px 0; }
+  .footer { background: #0B1321; padding: 28px 48px; }
+  .footer p { color: #9CA3AF; font-size: 13px; line-height: 1.6; margin: 0 0 8px; }
+  .footer a { color: #B87333; text-decoration: none; }
+  .footer-logo { font-size: 18px; font-weight: 700; color: #B87333; margin: 0 0 16px; display: block; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <img class="header-img" src="https://forgepipeline.online/az-welcome.jpg" alt="Welcome to ForgePipeline AI" />
+
+  <div class="body">
+    <p class="greeting">Your ForgePipeline account is ready, {{first_name}}.</p>
+
+    <p>Tap the button below to set your password and get started. It takes about 5 minutes to go from sign-up to live calls.</p>
+
+    <a class="cta-btn" href="{{signup_link}}">Set up your account &rarr;</a>
+
+    <div class="steps">
+      <h3>What you'll do</h3>
+      <div class="step">
+        <span class="step-num">1</span>
+        <span class="step-text">Confirm your email with a quick code</span>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <span class="step-text">Enter your business name and service type</span>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <span class="step-text">Follow the in-app guided tour (runs automatically on first login)</span>
+      </div>
+      <div class="step">
+        <span class="step-num">4</span>
+        <span class="step-text">Dial one short code to forward missed calls to Tara</span>
+      </div>
+    </div>
+
+    <p>
+      <strong>Your 14-day trial starts the moment Tara goes live on your line</strong> &mdash; not today, so there's no rush.
+    </p>
+
+    <p>
+      Prefer to read first? Download the Quick Start guide:<br>
+      <a href="https://forgepipeline.online/ForgePipeline-QuickStart.pdf" style="color:#B87333;">&#8595; ForgePipeline Quick Start (PDF)</a>
+    </p>
+
+    <hr class="divider">
+
+    <p style="font-size:14px; color:#6B7280;">
+      Questions? Tap <strong>Feedback</strong> inside the portal anytime,<br>
+      or call the team directly: <a href="tel:+14709343444" style="color:#B87333;">(470) 934-3444</a>
+    </p>
+
+    <p style="font-size:14px; color:#6B7280;">
+      This link is personal to you and expires in 7 days.<br>
+      If it expires, reply to this email and we'll send a fresh one.
+    </p>
+  </div>
+
+  <div class="footer">
+    <span class="footer-logo">ForgePipeline AI</span>
+    <p>You're receiving this because you signed up for a ForgePipeline account.</p>
+    <p><a href="{{unsubscribe_url}}">Unsubscribe</a> &nbsp;&middot;&nbsp; <a href="https://forgepipelineai.com/privacy">Privacy</a> &nbsp;&middot;&nbsp; <a href="https://forgepipelineai.com/sms-terms">SMS Terms</a></p>
+    <p style="margin-top:16px; color:#6B7280;">300 Peachtree St NE, Ste CS2 #3601, Atlanta, GA 30308</p>
+  </div>
+
+</div>
+</body>
+</html>

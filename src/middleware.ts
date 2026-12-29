@@ -1,5 +1,6 @@
 // ForgePipeline AI - Auth Middleware
-// Protects /dashboard routes by requiring authentication
+// Protects /dashboard and /onboarding routes.
+// Fix 2026-12-29: redirect to /auth/login (owner login), not /portal/login (customer portal).
 import { createMiddlewareClient } from '@supabase/auth-helpers-nextjs';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
@@ -18,6 +19,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Pass response through so the middleware client can refresh/write auth cookies.
+  // This is critical for the invite-link flow: the callback sets a session cookie
+  // and immediately redirects to /onboarding. Without passing the response through,
+  // the cookie update may not be visible to getSession() below.
   const response = NextResponse.next();
   const supabase = createMiddlewareClient({ req: request, res: response });
   const {
@@ -25,7 +30,9 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getSession();
 
   if (!session) {
-    const loginUrl = new URL('/portal/login', request.url);
+    // Redirect to the OWNER login (/auth/login → OnboardingPageClient / dashboard).
+    // Do NOT redirect to /portal/login which is the customer-facing portal.
+    const loginUrl = new URL('/auth/owner-login', request.url);
     loginUrl.searchParams.set('callbackUrl', pathname);
     return NextResponse.redirect(loginUrl);
   }

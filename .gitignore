@@ -42,3 +42,12 @@ vercel.json
 .env.local.real
 .env.production.real
 scripts/gate-dry-run.sh
+src/app/api/sms-capture/route.ts
+gate-evidence/
+templates/
+gate-evidence/**/*.mp3
+gate-evidence/**/*.wav
+gate-evidence/tara-demo-v3-staging-dec28/
+gate-evidence/tara-greeting-dec28/
+gate-evidence/tara-routing-staging-dec28/
+3t-consent-log.md
