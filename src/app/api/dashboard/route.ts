@@ -31,7 +31,9 @@ export async function GET() {
 
   // ElevenLabs conversations
   let callsToday = 0;
-  let taraLive = true;
+  // Tara is only live once /api/admin/go-live has run (sets wentLiveAt).
+  // New orgs default to false — dashboard shows "Not live yet" until go-live.
+  const taraLive = org.wentLiveAt !== null;
   const agentId = org.elevenLabsAgentId;
 
   if (agentId) {
@@ -39,10 +41,6 @@ export async function GET() {
       const { conversations } = await listConversations(agentId, 100);
       const todayTs = startOfToday.getTime() / 1000;
       callsToday = conversations.filter((c) => c.start_time_unix_secs >= todayTs).length;
-
-      // Check if Tara is live by looking at Twilio voice URL (from env)
-      // For now, assume live unless explicitly paused in org settings
-      taraLive = true;
     } catch {
       // ElevenLabs unavailable — degrade gracefully
       callsToday = 0;

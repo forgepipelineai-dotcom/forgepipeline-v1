@@ -20,42 +20,35 @@ interface CheckStep {
 }
 
 // ─── Call Forwarding Cards ─────────────────────────────────────────────────────
-const CARRIERS: Array<{
-  name: string;
-  verified: boolean;
-  steps?: string[];
-}> = [
-  {
-    name: 'AT&T',
-    verified: true,
-    steps: [
-      'Dial **61*+14709703015# to forward on no-answer',
-      'Dial **67*+14709703015# to forward when busy',
-      'Or dial *72+14709703015 to forward all calls',
-      'To cancel: dial *73 and press Send',
-    ],
-  },
-  {
-    name: 'Verizon',
-    verified: false,
-  },
-  {
-    name: 'T-Mobile',
-    verified: false,
-  },
-];
 
-const TARA_NUMBER = '+1 (470) 970-3015';
-
-function CallForwardingCards() {
+function CallForwardingCards({ taraNumber }: { taraNumber: string | null }) {
   const [expanded, setExpanded] = useState<string | null>(null);
+  const displayNumber = taraNumber ?? 'Not assigned yet';
+  // Build carrier steps dynamically using the org-specific number
+  const carriers = taraNumber ? [
+    {
+      name: 'AT&T',
+      verified: true,
+      steps: [
+        `Dial **61*${taraNumber}# to forward on no-answer`,
+        `Dial **67*${taraNumber}# to forward when busy`,
+        `Or dial *72${taraNumber} to forward all calls`,
+        'To cancel: dial *73 and press Send',
+      ],
+    },
+    { name: 'Verizon', verified: false },
+    { name: 'T-Mobile', verified: false },
+  ] : [];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ padding: '10px 14px', background: '#0B0D10', borderRadius: 8, border: '1px solid #1E2229', fontSize: 13, color: '#9CA3AF', marginBottom: 4 }}>
-        Tara&apos;s number: <span style={{ color: C.copper, fontFamily: 'monospace', fontWeight: 700 }}>{TARA_NUMBER}</span>
+        {taraNumber
+          ? <>Tara&apos;s number: <span style={{ color: C.copper, fontFamily: 'monospace', fontWeight: 700 }}>{displayNumber}</span></>
+          : <span style={{ color: '#9CA3AF' }}>Tara&apos;s number: <em>Not yet assigned — we’ll set this up with you on your go-live call.</em></span>
+        }
       </div>
-      {CARRIERS.map((c) => (
+      {carriers.map((c) => (
         <div key={c.name} style={{ background: '#0B0D10', border: `1px solid ${expanded === c.name ? C.copper : '#1E2229'}`, borderRadius: 12, overflow: 'hidden', transition: 'border-color 0.2s' }}>
           {c.verified ? (
             // Verified carrier: expandable with steps
@@ -100,6 +93,7 @@ function CallForwardingCards() {
 }
 
 export default function HelpPage() {
+  const [taraNumber, setTaraNumber] = useState<string | null>(null);
   const [steps, setSteps] = useState<CheckStep[]>([
     { label: 'Add your business information', key: 'businessInfo', done: false, action: { label: 'Go to Settings →', href: '/dashboard/settings' } },
     { label: 'Connect your Tara phone number via Twilio', key: 'phone', done: false },
@@ -113,8 +107,10 @@ export default function HelpPage() {
       try {
         const res = await fetch('/api/settings');
         if (!res.ok) return;
-        const data = (await res.json()) as { org: { name: string; phone: string | null; afterHoursMsg: string | null; businessHours: unknown } };
+        const data = (await res.json()) as { org: { name: string; phone: string | null; afterHoursMsg: string | null; businessHours: unknown; twilioPhoneSid: string | null } };
         const { org } = data;
+        // Per-org Tara number: use twilioPhoneSid if provisioned at go-live
+        if (org.twilioPhoneSid) setTaraNumber(org.twilioPhoneSid);
         setSteps((prev) =>
           prev.map((s) => {
             if (s.key === 'businessInfo') return { ...s, done: Boolean(org.name) };
@@ -218,23 +214,29 @@ export default function HelpPage() {
         <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 16, padding: '20px 24px' }}>
           <h3 style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>Test Tara</h3>
           <p style={{ color: C.muted, fontSize: 13, margin: '0 0 16px' }}>
-            Call the test line to hear Tara&apos;s greeting and confirm call flow.
+            {taraNumber
+              ? "Call your Tara number to hear the greeting and confirm the call flow."
+              : "Your Tara number will be assigned at your go-live call."}
           </p>
-          <a
-            href="tel:+14709703015"
-            style={{
-              display: 'inline-block',
-              background: C.copper,
-              color: '#0B0D10',
-              textDecoration: 'none',
-              borderRadius: 10,
-              padding: '10px 20px',
-              fontSize: 14,
-              fontWeight: 700,
-            }}
-          >
-            Call Test Line → +1 (470) 970-3015
-          </a>
+          {taraNumber ? (
+            <a
+              href={`tel:${taraNumber}`}
+              style={{
+                display: 'inline-block',
+                background: C.copper,
+                color: '#0B0D10',
+                textDecoration: 'none',
+                borderRadius: 10,
+                padding: '10px 20px',
+                fontSize: 14,
+                fontWeight: 700,
+              }}
+            >
+              Call Tara → {taraNumber}
+            </a>
+          ) : (
+            <span style={{ fontSize: 13, color: C.muted, fontStyle: 'italic' }}>Not yet assigned</span>
+          )}
         </div>
 
         {/* Support */}
@@ -295,7 +297,7 @@ export default function HelpPage() {
         <p style={{ color: C.muted, fontSize: 13, margin: '0 0 20px' }}>
           Set up call forwarding on your business line so Tara answers when you can&apos;t. Pick your carrier below.
         </p>
-        <CallForwardingCards />
+        <CallForwardingCards taraNumber={taraNumber} />
       </div>
 
       {/* FAQ */}

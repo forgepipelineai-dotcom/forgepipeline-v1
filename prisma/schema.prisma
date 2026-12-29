@@ -73,6 +73,10 @@ model Organization {
   // When OFF, Tara never quotes rates even if a price list exists.
   quotePricing  Boolean @default(true)
 
+  // Go-live: set by /api/admin/go-live when Tara is activated on the org's line.
+  // null = not yet live; non-null = Tara is live and trial clock has started.
+  wentLiveAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -41,6 +41,8 @@ export async function GET() {
       afterHoursMsg: org.afterHoursMsg,
       ownerPhone: org.ownerPhone,
       elevenLabsAgentId: org.elevenLabsAgentId,
+      // Per-org Tara phone: null until provisioned at go-live
+      twilioPhoneSid: org.twilioPhoneSid ?? null,
     },
     knowledgeItems,
   });

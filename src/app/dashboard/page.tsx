@@ -101,7 +101,7 @@ function StatusPill({ live }: { live: boolean }) {
           background: live ? C.green : C.amber,
         }}
       />
-      {live ? 'Tara Live' : 'Tara Paused'}
+      {live ? 'Tara Live' : 'Not live yet'}
     </span>
   );
 }
@@ -172,7 +172,8 @@ export default function DashboardPage() {
   const [calls, setCalls] = useState<RecentCall[]>([]);
   const [loading, setLoading] = useState(true);
   const [togglingTara, setTogglingTara] = useState(false);
-  const [taraLive, setTaraLive] = useState(true);
+  // Default false — stays false until wentLiveAt is set via /api/admin/go-live
+  const [taraLive, setTaraLive] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -308,8 +309,8 @@ export default function DashboardPage() {
         />
         <MetricCard
           label="Tara Status"
-          value={taraLive ? 'Live' : 'Paused'}
-          sub={taraLive ? 'Answering calls' : 'Forwarding calls'}
+          value={taraLive ? 'Live' : 'Not live yet'}
+          sub={taraLive ? 'Answering calls' : "We'll turn Tara on with you"}
           highlight={taraLive}
         />
       </div>

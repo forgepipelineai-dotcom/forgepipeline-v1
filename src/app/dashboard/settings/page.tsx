@@ -115,7 +115,7 @@ export default function SettingsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [taraLive, setTaraLive] = useState(true);
+  const [taraLive, setTaraLive] = useState(false); // false until go-live
   const [togglingTara, setTogglingTara] = useState(false);
   const [newKbBody, setNewKbBody] = useState('');
   const [addingKb, setAddingKb] = useState(false);
@@ -307,7 +307,7 @@ export default function SettingsPage() {
             style={{ width: 8, height: 8, borderRadius: '50%', background: taraLive ? C.green : C.amber }}
           />
           <span style={{ fontSize: 14, fontWeight: 600, color: taraLive ? C.green : C.amber }}>
-            {taraLive ? 'Tara Live' : 'Tara Paused'}
+            {taraLive ? 'Tara Live' : 'Not live yet'}
           </span>
           <ToggleSwitch checked={taraLive} onChange={(v) => void handleTaraToggle(v)} disabled={togglingTara} />
           {togglingTara && <span style={{ fontSize: 11, color: C.muted }}>Updating...</span>}
