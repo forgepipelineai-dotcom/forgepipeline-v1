@@ -1,8 +1,82 @@
 User-agent: *
 Allow: /
 
-# Disallow private routes
+# Private routes - require authentication
 Disallow: /dashboard
+Disallow: /portal/
 Disallow: /api/
+Disallow: /onboarding/
+Disallow: /auth/
 
-Sitemap: https://forgepipeline-v1.vercel.app/sitemap.xml
+# Private assets
+Disallow: /tara-knowledge.js
+Disallow: /sync-el-agent.js
+
+# ----------------------------------------------------------------
+# AI SEARCH / RETRIEVAL BOTS — explicitly allowed
+# OAI-SearchBot: OpenAI search indexing (not training)
+# Claude-SearchBot: Anthropic search indexing (not training)
+# Claude-User: Anthropic Claude.ai user browsing (not training)
+# ----------------------------------------------------------------
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Claude-User
+Allow: /
+
+# ----------------------------------------------------------------
+# AI TRAINING CRAWLERS — blocked (preserve existing preference)
+# ----------------------------------------------------------------
+
+# OpenAI training
+User-agent: GPTBot
+Disallow: /
+
+# OpenAI ChatGPT browsing (legacy - distinct from OAI-SearchBot)
+User-agent: ChatGPT-User
+Disallow: /
+
+# Anthropic training
+User-agent: anthropic-ai
+Disallow: /
+
+# Anthropic legacy browser agent
+User-agent: Claude-Web
+Disallow: /
+
+# Common Crawl / general scraping
+User-agent: CCBot
+Disallow: /
+
+# Google extended training
+User-agent: Googlebot-Extended
+Disallow: /
+
+# Perplexity (training preference)
+User-agent: PerplexityBot
+Disallow: /
+
+# YouBot
+User-agent: YouBot
+Disallow: /
+
+# SEO / scraping bots
+User-agent: BingPreview
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+Sitemap: https://forgepipelineai.com/sitemap.xml
