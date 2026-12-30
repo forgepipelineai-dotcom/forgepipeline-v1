@@ -1,9 +1,12 @@
 // ForgePipeline AI — Sign-up Step 1: Email + Password
 // Validates the invite token, collects email + password, creates Supabase auth user.
+// Fix 2026-12-30: sign in immediately after account creation so the Supabase session
+// cookie is set before the user reaches /dashboard — prevents middleware redirect loop.
 'use client';
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { createClientComponentClient } from '@supabase/auth-helpers-nextjs';
 
 const C = {
   bg: '#0B0D10',
@@ -88,6 +91,11 @@ export default function SignupPage({ params }: { params: { token: string } }) {
         setError(data.error ?? 'Something went wrong. Please try again.');
         return;
       }
+      // Sign the user in immediately so the Supabase session cookie is set.
+      // The verify + setup + forwarding steps don't require auth, but the
+      // final redirect to /dashboard will pass the middleware without a loop.
+      const supabase = createClientComponentClient();
+      await supabase.auth.signInWithPassword({ email, password });
       router.push(`/signup/${token}/verify`);
     } catch {
       setError('Network error. Please try again.');

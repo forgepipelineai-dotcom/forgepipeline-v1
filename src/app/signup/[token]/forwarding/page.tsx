@@ -1,5 +1,8 @@
-// ForgePipeline AI — Sign-up: Forwarding Setup
-// Shows carrier-specific call forwarding instructions. No live status indicator.
+// ForgePipeline AI — Sign-up: Last step
+// Fix 2026-12-30: Tara's dedicated number is not assigned at sign-up time.
+// Forwarding instructions are intentionally hidden — the org's line is provisioned
+// on the go-live call with Trevor, not during self-serve sign-up.
+// Shows a "Not live yet" status badge and a "what happens next" card.
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -13,177 +16,23 @@ const C = {
   text: '#F9FAFB',
   muted: '#6B7280',
   green: '#10B981',
+  amber: '#B87333',
   error: '#EF4444',
 };
 
-const TARA_NUMBER = '+14709703015';
-const TARA_DISPLAY = '+1 (470) 970-3015';
-
 type Carrier = 'AT&T' | 'Verizon' | 'T-Mobile' | 'Other' | 'VoIP/Office' | null;
-
-function isAndroid(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  return /android/i.test(navigator.userAgent);
-}
-
-function ForwardCode({ carrier }: { carrier: Carrier }) {
-  const [copied, setCopied] = useState(false);
-  const android = isAndroid();
-
-  if (!carrier) return null;
-
-  if (carrier === 'AT&T') {
-    const code = `*61*${TARA_NUMBER}#`;
-
-    function handleCopy() {
-      navigator.clipboard.writeText(code).then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      });
-    }
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ background: '#0B0D10', border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ color: C.muted, fontSize: 12, marginBottom: 8, marginTop: 0 }}>Forward on no answer (AT&amp;T)</p>
-          <p style={{ color: C.text, fontFamily: 'monospace', fontSize: 20, letterSpacing: '0.05em', margin: 0 }}>{code}</p>
-        </div>
-
-        {android ? (
-          <a
-            href={`tel:${code}`}
-            style={{
-              display: 'block',
-              background: C.copper,
-              color: '#fff',
-              borderRadius: 8,
-              padding: '12px 20px',
-              fontSize: 15,
-              fontWeight: 600,
-              textAlign: 'center',
-              textDecoration: 'none',
-            }}
-          >
-            Dial forwarding code
-          </a>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button
-              onClick={handleCopy}
-              style={{
-                background: C.copper,
-                color: '#fff',
-                border: 'none',
-                borderRadius: 8,
-                padding: '12px 20px',
-                fontSize: 15,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {copied ? 'Copied!' : 'Copy code'}
-            </button>
-            <a
-              href="tel:"
-              style={{
-                display: 'block',
-                background: 'transparent',
-                border: `1px solid ${C.border}`,
-                color: C.text,
-                borderRadius: 8,
-                padding: '12px 20px',
-                fontSize: 15,
-                fontWeight: 600,
-                textAlign: 'center',
-                textDecoration: 'none',
-              }}
-            >
-              Open Phone app
-            </a>
-            <div style={{ background: '#0B0D10', border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-              <p style={{ color: C.muted, fontSize: 13, margin: 0, lineHeight: 1.6 }}>
-                1. Paste the code into the dialer.<br />
-                2. Press Call.<br />
-                3. Listen for the confirmation tone.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* How to turn it off */}
-        <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ color: C.muted, fontSize: 13, fontWeight: 600, marginBottom: 6, marginTop: 0 }}>
-            How to turn it off
-          </p>
-          <p style={{ color: C.muted, fontSize: 13, margin: 0 }}>
-            Dial <code style={{ color: C.text, fontFamily: 'monospace' }}>#61#</code> and press Call.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (carrier === 'Verizon' || carrier === 'T-Mobile' || carrier === 'Other') {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ background: '#0B0D10', border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ color: C.text, fontSize: 15, lineHeight: 1.6, margin: 0 }}>
-            We&apos;ll set this up together on your 20-minute setup call.
-            Your account manager will walk you through enabling call forwarding on your line.
-          </p>
-        </div>
-
-        {/* How to turn it off */}
-        <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ color: C.muted, fontSize: 13, fontWeight: 600, marginBottom: 6, marginTop: 0 }}>
-            How to turn it off (when configured)
-          </p>
-          <p style={{ color: C.muted, fontSize: 13, margin: 0 }}>
-            Dial <code style={{ color: C.text, fontFamily: 'monospace' }}>*73</code> and press Call.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  if (carrier === 'VoIP/Office') {
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div style={{ background: '#0B0D10', border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ color: C.muted, fontSize: 12, marginBottom: 8, marginTop: 0 }}>VoIP / Office Phone System</p>
-          <ol style={{ color: C.text, fontSize: 14, lineHeight: 1.7, margin: 0, paddingLeft: 20 }}>
-            <li>Log into your VoIP admin portal.</li>
-            <li>Go to <strong>Call Handling</strong> &rarr; <strong>Forward unanswered calls to:</strong></li>
-            <li>Enter: <code style={{ fontFamily: 'monospace', color: C.copper }}>{TARA_DISPLAY}</code></li>
-            <li>Set ring timeout to <strong>20&ndash;25 seconds</strong>.</li>
-          </ol>
-        </div>
-
-        {/* How to turn it off */}
-        <div style={{ border: `1px solid ${C.border}`, borderRadius: 8, padding: '14px 16px' }}>
-          <p style={{ color: C.muted, fontSize: 13, fontWeight: 600, marginBottom: 6, marginTop: 0 }}>
-            How to turn it off
-          </p>
-          <p style={{ color: C.muted, fontSize: 13, margin: 0 }}>
-            Reverse the same VoIP setting: remove or disable the forward-unanswered rule.
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  return null;
-}
 
 export default function ForwardingPage({ params }: { params: { token: string } }) {
   const router = useRouter();
   const { token } = params;
+  // Carrier is fetched so we can display it in the info card.
+  // Forwarding code is intentionally NOT shown here — the org's dedicated
+  // Tara number hasn't been provisioned yet. That happens on the go-live call.
   const [carrier, setCarrier] = useState<Carrier>(null);
   const [loading, setLoading] = useState(true);
   const [advancing, setAdvancing] = useState(false);
 
   useEffect(() => {
-    // Fetch carrier from setup data
     fetch(`/api/signup/setup-info?token=${encodeURIComponent(token)}`)
       .then((r) => r.json())
       .then((d: { carrier?: string }) => {
@@ -193,22 +42,15 @@ export default function ForwardingPage({ params }: { params: { token: string } }
       .finally(() => setLoading(false));
   }, [token]);
 
-  async function handleAdvance(tested: boolean) {
+  function handleGoToDashboard() {
     setAdvancing(true);
-    if (tested) {
-      await fetch('/api/signup/mark-forwarding-tested', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token }),
-      }).catch(() => {});
-    }
     router.push('/dashboard/calls');
   }
 
   if (loading) {
     return (
       <div style={{ textAlign: 'center', color: C.muted, padding: '24px 0' }}>
-        Loading your setup...
+        Loading your setup…
       </div>
     );
   }
@@ -216,61 +58,86 @@ export default function ForwardingPage({ params }: { params: { token: string } }
   return (
     <>
       <h1 style={{ color: C.text, fontSize: 22, fontWeight: 700, marginBottom: 4, marginTop: 0 }}>
-        Set up call forwarding
+        You&rsquo;re all set
       </h1>
       <p style={{ color: C.muted, fontSize: 14, marginBottom: 24, marginTop: 0 }}>
-        Forward your business line to Tara so she can answer calls when you&apos;re unavailable.
-        Tara&apos;s number: <strong style={{ color: C.text }}>{TARA_DISPLAY}</strong>
+        Your account is created and your information is saved.
       </p>
 
-      <div style={{ marginBottom: 28 }}>
-        <ForwardCode carrier={carrier} />
+      {/* Not live yet status card */}
+      <div style={{
+        background: '#0B0D10',
+        border: `1px solid ${C.border}`,
+        borderRadius: 8,
+        padding: '20px',
+        marginBottom: 20,
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 }}>
+          <span style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '3px 10px',
+            borderRadius: 12,
+            background: '#451A03',
+            border: `1px solid ${C.amber}`,
+            fontSize: 12,
+            fontWeight: 600,
+            color: C.amber,
+          }}>
+            <span style={{ width: 7, height: 7, borderRadius: '50%', background: C.amber, display: 'inline-block' }} />
+            Not live yet
+          </span>
+        </div>
+        <p style={{ color: C.text, fontSize: 15, fontWeight: 600, margin: '0 0 8px' }}>
+          Tara isn&rsquo;t answering your calls yet
+        </p>
+        <p style={{ color: C.muted, fontSize: 14, margin: 0, lineHeight: 1.6 }}>
+          Your dedicated Tara line hasn&rsquo;t been assigned yet. We&rsquo;ll do a quick 20-minute call
+          to activate Tara on your number and walk through call forwarding together.
+          {carrier && (
+            <span> We&rsquo;ve noted your carrier ({carrier}) so we&rsquo;re ready to go.</span>
+          )}
+        </p>
       </div>
 
-      {/* Test it section */}
-      <div style={{ background: '#0B0D10', border: `1px solid ${C.border}`, borderRadius: 8, padding: '16px', marginBottom: 20 }}>
-        <p style={{ color: C.text, fontSize: 14, fontWeight: 600, marginBottom: 8, marginTop: 0 }}>
-          Test it
+      {/* What's next */}
+      <div style={{
+        background: '#0B0D10',
+        border: `1px solid ${C.border}`,
+        borderRadius: 8,
+        padding: '16px 20px',
+        marginBottom: 24,
+      }}>
+        <p style={{ color: C.muted, fontSize: 13, fontWeight: 600, margin: '0 0 10px', textTransform: 'uppercase' as const, letterSpacing: '0.05em' }}>
+          What happens next
         </p>
-        <p style={{ color: C.muted, fontSize: 13, marginBottom: 16, marginTop: 0, lineHeight: 1.6 }}>
-          Finished? Call your business line from another phone, let it ring. Come back here when done.
-        </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button
-            onClick={() => handleAdvance(true)}
-            disabled={advancing}
-            style={{
-              background: C.green,
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              padding: '10px 18px',
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: advancing ? 'not-allowed' : 'pointer',
-              opacity: advancing ? 0.7 : 1,
-            }}
-          >
-            Tara answered my test call
-          </button>
-          <button
-            onClick={() => handleAdvance(false)}
-            disabled={advancing}
-            style={{
-              background: 'transparent',
-              color: C.muted,
-              border: `1px solid ${C.border}`,
-              borderRadius: 8,
-              padding: '10px 18px',
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: advancing ? 'not-allowed' : 'pointer',
-            }}
-          >
-            Skip for now
-          </button>
-        </div>
+        <ol style={{ color: C.muted, fontSize: 14, lineHeight: 1.8, margin: 0, paddingLeft: 20 }}>
+          <li>Log in and explore your dashboard</li>
+          <li>Trevor will reach out to schedule your go-live call (20 min)</li>
+          <li>On the call: your line is activated and Tara starts answering</li>
+          <li>Your 14-day trial clock starts the moment Tara goes live</li>
+        </ol>
       </div>
+
+      <button
+        onClick={handleGoToDashboard}
+        disabled={advancing}
+        style={{
+          background: C.copper,
+          color: '#fff',
+          border: 'none',
+          borderRadius: 8,
+          padding: '12px 24px',
+          fontSize: 15,
+          fontWeight: 600,
+          cursor: advancing ? 'not-allowed' : 'pointer',
+          opacity: advancing ? 0.7 : 1,
+          width: '100%',
+        }}
+      >
+        {advancing ? 'Loading dashboard…' : 'Go to my dashboard'}
+      </button>
     </>
   );
 }

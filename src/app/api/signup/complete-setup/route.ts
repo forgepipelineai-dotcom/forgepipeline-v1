@@ -169,13 +169,17 @@ export async function POST(req: NextRequest) {
       html: `
         <div style="font-family: sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #0B0D10; color: #F9FAFB; border-radius: 8px;">
           <img src="https://app.forgepipelineai.com/forgepipeline-logo.png" alt="ForgePipeline AI" style="height: 36px; margin-bottom: 24px;" />
-          <h2 style="color: #F9FAFB; font-size: 22px; margin-bottom: 8px;">Welcome to ForgePipeline AI</h2>
-          <p style="color: #6B7280; font-size: 15px; line-height: 1.6; margin-bottom: 20px;">
-            Your account is set up and Tara is ready to start answering calls for <strong style="color: #F9FAFB;">${body.agencyName}</strong>.
+          <h2 style="color: #F9FAFB; font-size: 22px; margin-bottom: 8px;">Your account is ready, ${body.agencyName.split(' ')[0]}</h2>
+          <p style="color: #6B7280; font-size: 15px; line-height: 1.6; margin-bottom: 12px;">
+            Your ForgePipeline account is set up. <strong style="color: #B87333;">Tara isn’t live yet</strong> — that happens on your go-live call with Trevor, once your dedicated line is assigned.
           </p>
-          <p style="color: #6B7280; font-size: 15px; line-height: 1.6; margin-bottom: 24px;">
-            Log in to your dashboard to review calls, manage leads, and customize Tara's responses.
-          </p>
+          <p style="color: #6B7280; font-size: 15px; line-height: 1.6; margin-bottom: 8px;"><strong style="color: #F9FAFB;">What happens next:</strong></p>
+          <ol style="color: #6B7280; font-size: 14px; line-height: 1.8; margin: 0 0 20px; padding-left: 20px;">
+            <li>Log in and explore your dashboard</li>
+            <li>Trevor will reach out to schedule your go-live call (20 min)</li>
+            <li>On the call: your dedicated Tara line is activated and call forwarding is set up</li>
+            <li>Your 14-day trial starts the moment Tara goes live on your line</li>
+          </ol>
           <a href="https://app.forgepipelineai.com/dashboard/calls"
              style="display: inline-block; background: #B87333; color: #fff; border-radius: 8px; padding: 12px 24px; font-size: 15px; font-weight: 600; text-decoration: none; margin-bottom: 28px;">
             Go to Dashboard
