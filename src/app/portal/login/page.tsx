@@ -392,7 +392,7 @@ export default function LoginPage() {
       <p className={s.support}>
         Need a hand?{' '}
         <a href="https://cal.com/trevorgreen/30min" target="_blank" rel="noopener">
-          Talk to Trevor
+          Call support
         </a>
       </p>
 
