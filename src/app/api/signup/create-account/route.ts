@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   const { data: authData, error: authError } = await supaAdmin.auth.admin.createUser({
     email,
     password,
-    email_confirm: false, // we do our own 6-digit verification
+    email_confirm: true,  // invite token already validates identity; mark confirmed so signInWithPassword works immediately after account creation
   });
 
   if (authError || !authData?.user) {
