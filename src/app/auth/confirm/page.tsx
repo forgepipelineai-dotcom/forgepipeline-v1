@@ -6,7 +6,7 @@
 //
 // Flow:
 //   Email link → this page (token_hash in URL, page just shows button)
-//   User clicks "Continue" → verifyOtp burns token → /portal/reset to set password
+//   User clicks "Continue" → verifyOtp burns token → /auth/reset-password to set password → /dashboard
 //   Backup: 6-digit {{ .Token }} code, user can enter it manually here too.
 
 import { useEffect, useState, useCallback } from 'react';
@@ -58,7 +58,7 @@ function ConfirmInner() {
       }
 
       if (error) throw new Error(error.message);
-      router.push('/portal/reset');
+      router.push('/auth/reset-password');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'The link has expired or already been used.';
       setErrorMsg(msg.includes('expired') || msg.includes('invalid') || msg.includes('consumed')
