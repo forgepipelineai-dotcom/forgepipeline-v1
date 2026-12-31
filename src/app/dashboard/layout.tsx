@@ -2,10 +2,11 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useState, useEffect, useCallback } from 'react';
 import { TourManager } from '@/components/TourManager';
 import { FeedbackButton } from '@/components/FeedbackButton';
+import { getSupabaseBrowserClient } from '@/lib/supabase/client';
 
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: IconDashboard, exact: true },
@@ -70,6 +71,9 @@ function IconLightning() {
 function IconHelp() {
   return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>;
 }
+function IconLogOut() {
+  return <svg width={18} height={18} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>;
+}
 function ForgeLogo() {
   return <svg viewBox="0 0 36 36" width={28} height={28} fill="none" aria-hidden><rect width="36" height="36" rx="8" fill="#B87333"/><text x="7" y="26" fontFamily="system-ui,-apple-system,sans-serif" fontWeight="900" fontSize="18" fill="#0B0D10">FP</text></svg>;
 }
@@ -115,6 +119,17 @@ function NavLinks({ onNav }: { onNav?: () => void }) {
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const router = useRouter();
+
+  const handleLogout = useCallback(async () => {
+    setAvatarMenuOpen(false);
+    setMenuOpen(false);
+    const supabase = getSupabaseBrowserClient();
+    await supabase.auth.signOut();
+    // replace() removes /dashboard from history — Back won't return to portal
+    router.replace('/auth/owner-login');
+  }, [router]);
 
   // Close menu on route change
   const pathname = usePathname();
@@ -202,7 +217,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
         <div style={{ height: 1, background: '#1E2229', margin: '0 16px 12px' }} />
         <NavLinks onNav={() => setMenuOpen(false)} />
+        {/* Mobile logout — bottom of nav, above copyright */}
         <div style={{ padding: '12px 16px 0', borderTop: '1px solid #1E2229', marginTop: 'auto' }}>
+          <button
+            onClick={handleLogout}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+              padding: '11px 12px', borderRadius: 10, background: 'none',
+              border: 'none', color: '#6B7280', cursor: 'pointer', fontSize: 15,
+              marginBottom: 8, minHeight: 44, textAlign: 'left',
+            }}
+          >
+            <span style={{ display: 'flex' }}><IconLogOut /></span>
+            Log out
+          </button>
           <div style={{ fontSize: 12, color: '#4B5563' }}>ForgePipeline AI © 2026</div>
         </div>
       </aside>
@@ -254,12 +282,55 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               Tour
             </button>
-            <div style={{
-              width: 32, height: 32, borderRadius: '50%', background: '#13161C',
-              border: '1px solid #1E2229', display: 'flex', alignItems: 'center',
-              justifyContent: 'center', fontSize: 12, fontWeight: 600, color: '#B87333',
-            }}>
-              A
+
+            {/* Desktop account menu — avatar → dropdown → Log out */}
+            <div style={{ position: 'relative' }}>
+              {avatarMenuOpen && (
+                <div
+                  onClick={() => setAvatarMenuOpen(false)}
+                  style={{ position: 'fixed', inset: 0, zIndex: 19 }}
+                  aria-hidden="true"
+                />
+              )}
+              <button
+                onClick={() => setAvatarMenuOpen(v => !v)}
+                aria-label="Account menu"
+                aria-expanded={avatarMenuOpen}
+                aria-haspopup="true"
+                style={{
+                  width: 32, height: 32, borderRadius: '50%', background: '#13161C',
+                  border: `1px solid ${avatarMenuOpen ? '#B87333' : '#1E2229'}`,
+                  display: 'flex', alignItems: 'center',
+                  justifyContent: 'center', fontSize: 12, fontWeight: 600,
+                  color: '#B87333', cursor: 'pointer', position: 'relative', zIndex: 20,
+                  transition: 'border-color 0.15s',
+                }}
+              >
+                A
+              </button>
+              {avatarMenuOpen && (
+                <div style={{
+                  position: 'absolute', top: 'calc(100% + 8px)', right: 0,
+                  background: '#13161C', border: '1px solid #1E2229',
+                  borderRadius: 10, minWidth: 140, zIndex: 20, overflow: 'hidden',
+                  boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+                }}>
+                  <button
+                    onClick={handleLogout}
+                    style={{
+                      width: '100%', textAlign: 'left', padding: '10px 14px',
+                      background: 'none', border: 'none', color: '#F9FAFB',
+                      fontSize: 14, cursor: 'pointer',
+                      display: 'flex', alignItems: 'center', gap: 8,
+                    }}
+                    onMouseEnter={e => (e.currentTarget.style.background = '#1E2229')}
+                    onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                  >
+                    <span style={{ color: '#6B7280', display: 'flex' }}><IconLogOut /></span>
+                    Log out
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
