@@ -221,21 +221,18 @@ function extractFromTranscript(transcript: ELTranscriptItem[] | undefined): {
 }
 
 // ─── PII Redaction ───────────────────────────────────────────────────────────
-// Redacts SSNs, credit card numbers, EINs, and insurance policy number patterns
-// from transcript text before storage. Applied to all transcript text.
+// Redacts SSNs, credit card numbers, DOBs, and insurance policy number patterns
+// from transcript text BEFORE storage in our DB, dashboard, or owner alerts.
+// Source: src/lib/pii-redaction.ts (shared module — keep in sync).
+import { redactText as _redactText, redactTranscript as _redactTranscript } from '@/lib/pii-redaction';
+
 function redactPII(text: string | null | undefined): string | null | undefined {
   if (!text) return text;
-  return text
-    // SSN: 123-45-6789 or 123456789
-    .replace(/\b(\d{3})[\s\-]?(\d{2})[\s\-]?(\d{4})\b/g, '[SSN REDACTED]')
-    // Credit card: 16 digits (with spaces or dashes)
-    .replace(/\b(\d{4}[\s\-]?){3}\d{4}\b/g, '[CARD REDACTED]')
-    // EIN: 12-3456789
-    .replace(/\b\d{2}[\-]?\d{7}\b/g, '[EIN REDACTED]')
-    // Bank routing: 9 digits (conservative — only flag if near routing keywords)
-    .replace(/(?:routing|account|acct)[^\d]*\b(\d{8,17})\b/gi, (m, n) => m.replace(n, '[ACCT REDACTED]'))
-    // Policy numbers: common patterns (letters+digits, 8-16 chars)
-    .replace(/(?:policy|claim|member)[^\d]*\b([A-Z0-9]{6,16})\b/gi, (m, n) => m.replace(n, '[POLICY REDACTED]'));
+  return _redactText(text);
+}
+
+function redactPIITranscript<T extends { message?: string; role?: string }>(t: T[]): T[] {
+  return _redactTranscript(t);
 }
 
 // ─── Upsert lead via Supabase REST API (HTTPS — no direct DB connection) ────────
@@ -423,8 +420,9 @@ export async function POST(req: NextRequest) {
   };
 
   const dcResults = conv.analysis?.data_collection_results;
-  const transcript = conv.transcript;
-  const summary = conv.analysis?.transcript_summary;
+  // Redact PII from transcript BEFORE any further processing, storage, or alerts.
+  const transcript = redactPIITranscript(conv.transcript ?? []);
+  const summary = conv.analysis?.transcript_summary ? redactPII(conv.analysis.transcript_summary) : conv.analysis?.transcript_summary;
 
   // Extract from data_collection_results first (caller_name is configured on the agent)
   // Fall back to transcript scan, then summary name extraction — never use "unknown"

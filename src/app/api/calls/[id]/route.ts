@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireOrg } from '@/lib/auth/requireOrg';
 import { getConversation, getConversationAudioUrl, deriveOutcome } from '@/lib/elevenlabs/client';
+import { redactTranscript, redactSummary } from '@/lib/pii-redaction';
 
 export async function GET(
   _request: NextRequest,
@@ -27,11 +28,14 @@ export async function GET(
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
 
-    const transcript = (conv.transcript ?? []).map((t) => ({
-      role: t.role,
-      message: t.message,
-      timeInCallSecs: t.time_in_call_secs,
-    }));
+    // Redact PII from transcript BEFORE it reaches the dashboard.
+    const transcript = redactTranscript(
+      (conv.transcript ?? []).map((t) => ({
+        role: t.role,
+        message: t.message,
+        timeInCallSecs: t.time_in_call_secs,
+      }))
+    );
 
     return NextResponse.json({
       id: conv.conversation_id,
